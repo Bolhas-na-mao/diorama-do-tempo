@@ -18,6 +18,7 @@ pub struct Gpu {
     config: wgpu::SurfaceConfiguration,
     device: wgpu::Device,
     queue: wgpu::Queue,
+    pipeline: wgpu::RenderPipeline,
 }
 
 impl Gpu {
@@ -52,6 +53,8 @@ impl Gpu {
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .expect("a GPU não suporta esta janela");
         surface.configure(&device, &config);
+
+        let pipeline = create_pipeline(&device, config.format);
         window.request_redraw();
 
         Self {
@@ -60,6 +63,7 @@ impl Gpu {
             config,
             device,
             queue,
+            pipeline,
         }
     }
 
@@ -100,8 +104,8 @@ impl Gpu {
         // O encoder anota os comandos; nada é executado ainda.
         let mut encoder = self.device.create_command_encoder(&Default::default());
 
-        // Por enquanto, o único comando é limpar a tela com uma cor.
-        encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        // Limpa a tela e desenha o triângulo.
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("fundo"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &view,
@@ -114,10 +118,40 @@ impl Gpu {
             })],
             ..Default::default()
         });
+        pass.set_pipeline(&self.pipeline);
+        pass.draw(0..3, 0..1);
+        drop(pass);
 
         // Agora sim: envia os comandos e mostra o resultado na janela.
         self.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
         self.queue.present(frame);
     }
+}
+
+/// Monta o "programa de desenho": quais shaders usar e como interpretar o resultado.
+fn create_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
+    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/triangle.wgsl"));
+
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("triângulo"),
+        layout: None,
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &[Some(format.into())],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
 }
