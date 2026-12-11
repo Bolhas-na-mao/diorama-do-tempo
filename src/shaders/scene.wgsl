@@ -5,11 +5,15 @@ const AMBIENT = 0.15;
 struct Scene {
     // Leva um ponto do mundo para a tela.
     view_projection: mat4x4<f32>,
+    // Leva um ponto do mundo para o mapa de sombra.
+    sun_view_projection: mat4x4<f32>,
     // Direção que aponta da cena para o Sol.
     to_sun: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> scene: Scene;
+@group(0) @binding(1) var shadow_map: texture_depth_2d;
+@group(0) @binding(2) var shadow_sampler: sampler_comparison;
 
 // O que chega do buffer para cada vértice.
 struct VertexInput {
@@ -25,6 +29,7 @@ struct VertexOutput {
     // Valores que a GPU vai misturar entre os vértices.
     @location(0) color: vec3<f32>,
     @location(1) normal: vec3<f32>,
+    @location(2) world_position: vec3<f32>,
 }
 
 // Roda uma vez para cada vértice.
@@ -34,7 +39,25 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     output.position = scene.view_projection * vec4<f32>(input.position, 1.0);
     output.color = input.color;
     output.normal = input.normal;
+    output.world_position = input.position;
     return output;
+}
+
+// Como o de cima, mas visto do Sol. Usado para desenhar o mapa de sombra.
+@vertex
+fn vs_shadow(input: VertexInput) -> @builtin(position) vec4<f32> {
+    return scene.sun_view_projection * vec4<f32>(input.position, 1.0);
+}
+
+// 1 se o Sol enxerga este ponto, 0 se há algo no caminho.
+fn sun_visibility(world_position: vec3<f32>) -> f32 {
+    // Onde o ponto cai no mapa, em clip space.
+    let position = scene.sun_view_projection * vec4<f32>(world_position, 1.0);
+
+    // De clip space (-1 a 1, y para cima) para textura (0 a 1, y para baixo).
+    let uv = position.xy * vec2<f32>(0.5, -0.5) + 0.5;
+
+    return textureSampleCompare(shadow_map, shadow_sampler, uv, position.z);
 }
 
 // Roda uma vez para cada pixel coberto por um triângulo.
@@ -42,6 +65,7 @@ fn vs_main(input: VertexInput) -> VertexOutput {
 fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     // 1 se a face aponta para o Sol, 0 se está de lado ou de costas.
     var sunlight = max(dot(normalize(input.normal), scene.to_sun.xyz), 0.0);
+    sunlight *= sun_visibility(input.world_position);
 
     // Com o Sol abaixo do horizonte, é noite.
     if (scene.to_sun.y < 0.0) {

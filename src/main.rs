@@ -5,6 +5,7 @@ mod ground;
 mod mesh;
 mod platform;
 mod scene;
+mod shadow;
 mod sun;
 mod vertex;
 

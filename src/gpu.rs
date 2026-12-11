@@ -3,7 +3,14 @@ use std::sync::Arc;
 use wgpu::{CurrentSurfaceTexture, util::DeviceExt};
 use winit::{dpi::PhysicalSize, window::Window};
 
-use crate::{camera, cube, ground, mesh::Mesh, scene::SceneUniform, sun::Moment, vertex::Vertex};
+use crate::{
+    camera, cube, ground,
+    mesh::Mesh,
+    scene::SceneUniform,
+    shadow::{self, ShadowMap},
+    sun::Moment,
+    vertex::Vertex,
+};
 
 /// Azul do Bolhas (#C4EFFF) em valores lineares, que é como a GPU calcula cor.
 const BACKGROUND: wgpu::Color = wgpu::Color {
@@ -13,16 +20,16 @@ const BACKGROUND: wgpu::Color = wgpu::Color {
     a: 1.0,
 };
 
-/// O momento mostrado na cena: 9h de 11 de dezembro, no trópico de Capricórnio.
+/// O momento mostrado na cena: 16h de 11 de dezembro, no trópico de Capricórnio.
 const MOMENT: Moment = Moment {
     day: 345.0,
-    hour: 9.0,
+    hour: 16.0,
     latitude: -23.44,
     tilt: 23.44,
 };
 
 /// Cada pixel do depth buffer é um número de 32 bits.
-const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 /// Tudo o que é preciso para desenhar numa janela.
 pub struct Gpu {
@@ -34,6 +41,7 @@ pub struct Gpu {
     pipeline: wgpu::RenderPipeline,
     meshes: Vec<Mesh>,
     depth_view: wgpu::TextureView,
+    shadow_map: ShadowMap,
     scene_buffer: wgpu::Buffer,
     scene_bind_group: wgpu::BindGroup,
 }
@@ -82,7 +90,8 @@ impl Gpu {
         config.view_formats.push(config.format.add_srgb_suffix());
         surface.configure(&device, &config);
 
-        let pipeline = create_pipeline(&device, config.format.add_srgb_suffix());
+        let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/scene.wgsl"));
+        let pipeline = create_pipeline(&device, &shader, config.format.add_srgb_suffix());
 
         // Copia as formas para a memória da GPU.
         let meshes = vec![
@@ -99,14 +108,26 @@ impl Gpu {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
 
-        // Liga o buffer da cena ao @group(0) @binding(0) do shader.
+        let shadow_map = ShadowMap::new(&device, &shader, &scene_buffer);
+
+        // Liga cada recurso ao seu @binding no @group(0) do shader.
         let scene_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("valores da cena"),
             layout: &pipeline.get_bind_group_layout(0),
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: scene_buffer.as_entire_binding(),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: scene_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&shadow_map.view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&shadow_map.sampler),
+                },
+            ],
         });
 
         Self {
@@ -118,6 +139,7 @@ impl Gpu {
             pipeline,
             meshes,
             depth_view,
+            shadow_map,
             scene_buffer,
             scene_bind_group,
         }
@@ -173,6 +195,9 @@ impl Gpu {
         // O encoder anota os comandos; nada é executado ainda.
         let mut encoder = self.device.create_command_encoder(&Default::default());
 
+        // Primeiro a cena vista do Sol, para saber o que está na sombra.
+        self.shadow_map.draw(&mut encoder, &self.meshes);
+
         // Limpa a tela e desenha as formas.
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("fundo"),
@@ -212,9 +237,11 @@ impl Gpu {
 
 /// Calcula os valores da cena: a câmera depende da janela, e o Sol, do momento.
 fn scene_uniform(config: &wgpu::SurfaceConfiguration) -> SceneUniform {
+    let to_sun = MOMENT.sun_direction();
     SceneUniform::new(
         camera::view_projection(config.width, config.height),
-        MOMENT.sun_direction(),
+        shadow::sun_view_projection(to_sun),
+        to_sun,
     )
 }
 
@@ -242,14 +269,16 @@ fn create_depth_view(
 }
 
 /// Monta o "programa de desenho": quais shaders usar e como interpretar o resultado.
-fn create_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
-    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/scene.wgsl"));
-
+fn create_pipeline(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("cena"),
         layout: None,
         vertex: wgpu::VertexState {
-            module: &shader,
+            module: shader,
             entry_point: Some("vs_main"),
             compilation_options: Default::default(),
             buffers: &[Some(Vertex::LAYOUT)],
@@ -269,7 +298,7 @@ fn create_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::
         }),
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
-            module: &shader,
+            module: shader,
             entry_point: Some("fs_main"),
             compilation_options: Default::default(),
             targets: &[Some(format.into())],
