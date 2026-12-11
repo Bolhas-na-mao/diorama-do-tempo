@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
-use wgpu::CurrentSurfaceTexture;
+use wgpu::{CurrentSurfaceTexture, util::DeviceExt};
 use winit::{dpi::PhysicalSize, window::Window};
+
+use crate::vertex::{TRIANGLE, Vertex};
 
 /// Azul do Bolhas (#C4EFFF) em valores lineares, que é como a GPU calcula cor.
 const BACKGROUND: wgpu::Color = wgpu::Color {
@@ -19,6 +21,7 @@ pub struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
+    vertex_buffer: wgpu::Buffer,
 }
 
 impl Gpu {
@@ -55,6 +58,14 @@ impl Gpu {
         surface.configure(&device, &config);
 
         let pipeline = create_pipeline(&device, config.format);
+
+        // Copia os vértices para a memória da GPU.
+        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("vértices do triângulo"),
+            contents: bytemuck::cast_slice(&TRIANGLE),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+
         window.request_redraw();
 
         Self {
@@ -64,6 +75,7 @@ impl Gpu {
             device,
             queue,
             pipeline,
+            vertex_buffer,
         }
     }
 
@@ -119,7 +131,8 @@ impl Gpu {
             ..Default::default()
         });
         pass.set_pipeline(&self.pipeline);
-        pass.draw(0..3, 0..1);
+        pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+        pass.draw(0..TRIANGLE.len() as u32, 0..1);
         drop(pass);
 
         // Agora sim: envia os comandos e mostra o resultado na janela.
@@ -140,7 +153,7 @@ fn create_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::
             module: &shader,
             entry_point: Some("vs_main"),
             compilation_options: Default::default(),
-            buffers: &[],
+            buffers: &[Some(Vertex::LAYOUT)],
         },
         primitive: wgpu::PrimitiveState::default(),
         depth_stencil: None,

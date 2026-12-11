@@ -1,4 +1,5 @@
 mod gpu;
+mod vertex;
 
 use std::sync::Arc;
 
