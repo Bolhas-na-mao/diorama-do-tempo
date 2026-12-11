@@ -9,6 +9,7 @@ use crate::{
     scene::SceneUniform,
     shadow::{self, ShadowMap},
     sun::Moment,
+    sun_path,
     vertex::Vertex,
     yard,
 };
@@ -44,6 +45,10 @@ pub struct Gpu {
     meshes: Vec<Mesh>,
     depth_view: wgpu::TextureView,
     shadow_map: ShadowMap,
+    sun_path: Mesh,
+    show_sun_path: bool,
+    glow_pipeline: wgpu::RenderPipeline,
+    glow_bind_group: wgpu::BindGroup,
     scene_buffer: wgpu::Buffer,
     scene_bind_group: wgpu::BindGroup,
 }
@@ -93,13 +98,18 @@ impl Gpu {
         surface.configure(&device, &config);
 
         let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/scene.wgsl"));
-        let pipeline = create_pipeline(&device, &shader, config.format.add_srgb_suffix());
+        let format = config.format.add_srgb_suffix();
+        let pipeline = create_pipeline(&device, &shader, format, "fs_main");
+        let glow_pipeline = create_pipeline(&device, &shader, format, "fs_glow");
 
         let camera = Camera::default();
 
         // Monta o quintal e o copia para a memória da GPU.
         let yard = yard::build();
         let meshes = vec![Mesh::new(&device, &yard.vertices, &yard.indices)];
+
+        let path = sun_path::build(&MOMENT);
+        let sun_path = Mesh::new(&device, &path.vertices, &path.indices);
 
         let depth_view = create_depth_view(&device, &config);
 
@@ -132,6 +142,16 @@ impl Gpu {
             ],
         });
 
+        // O shader do caminho do Sol só usa os valores da cena.
+        let glow_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("caminho do Sol"),
+            layout: &glow_pipeline.get_bind_group_layout(0),
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: scene_buffer.as_entire_binding(),
+            }],
+        });
+
         Self {
             window,
             surface,
@@ -143,6 +163,10 @@ impl Gpu {
             meshes,
             depth_view,
             shadow_map,
+            sun_path,
+            show_sun_path: true,
+            glow_pipeline,
+            glow_bind_group,
             scene_buffer,
             scene_bind_group,
         }
@@ -174,6 +198,12 @@ impl Gpu {
             dy as f32 * degrees_per_pixel,
         );
         self.update_scene();
+        self.window.request_redraw();
+    }
+
+    /// Mostra ou esconde o caminho do Sol.
+    pub fn toggle_sun_path(&mut self) {
+        self.show_sun_path = !self.show_sun_path;
         self.window.request_redraw();
     }
 
@@ -244,6 +274,11 @@ impl Gpu {
         for mesh in &self.meshes {
             mesh.draw(&mut pass);
         }
+        if self.show_sun_path {
+            pass.set_pipeline(&self.glow_pipeline);
+            pass.set_bind_group(0, &self.glow_bind_group, &[]);
+            self.sun_path.draw(&mut pass);
+        }
         drop(pass);
 
         // Agora sim: envia os comandos e mostra o resultado na janela.
@@ -291,6 +326,7 @@ fn create_pipeline(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
     format: wgpu::TextureFormat,
+    fragment: &str,
 ) -> wgpu::RenderPipeline {
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("cena"),
@@ -317,7 +353,7 @@ fn create_pipeline(
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: shader,
-            entry_point: Some("fs_main"),
+            entry_point: Some(fragment),
             compilation_options: Default::default(),
             targets: &[Some(format.into())],
         }),

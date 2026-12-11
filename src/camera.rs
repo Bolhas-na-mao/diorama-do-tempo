@@ -3,8 +3,8 @@ use glam::{
     camera::rh::{proj::directx::perspective, view::look_at_mat4},
 };
 
-/// O ponto para onde a câmera olha, um pouco acima do chão.
-const TARGET: Vec3 = Vec3::new(0.0, 0.8, 0.0);
+/// O ponto para onde a câmera olha, acima do chão para o céu caber na tela.
+const TARGET: Vec3 = Vec3::new(0.0, 1.5, 0.0);
 
 /// Uma câmera que gira em torno do centro da cena. Ângulos em graus.
 pub struct Camera {
@@ -20,7 +20,7 @@ impl Default for Camera {
         Self {
             yaw: 143.0,
             pitch: 26.0,
-            distance: 16.0,
+            distance: 18.0,
         }
     }
 }

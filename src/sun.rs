@@ -1,6 +1,7 @@
 use glam::Vec3;
 
 /// Um lugar e um instante: tudo o que define onde o Sol está. Ângulos em graus.
+#[derive(Clone, Copy)]
 pub struct Moment {
     /// Dia do ano: 1 é 1º de janeiro.
     pub day: f32,
@@ -13,6 +14,11 @@ pub struct Moment {
 }
 
 impl Moment {
+    /// O mesmo lugar e dia, em outra hora.
+    pub fn at_hour(&self, hour: f32) -> Moment {
+        Moment { hour, ..*self }
+    }
+
     /// Direção que aponta para o Sol, com comprimento 1. Eixos: x = leste, y = cima, z = sul.
     pub fn sun_direction(&self) -> Vec3 {
         // O céu gira 15 graus por hora. Antes do meio-dia, o ângulo é negativo.

@@ -1,4 +1,5 @@
 mod camera;
+mod color;
 mod cube;
 mod gpu;
 mod mesh;
@@ -8,6 +9,7 @@ mod scene;
 mod shadow;
 mod shape;
 mod sun;
+mod sun_path;
 mod vertex;
 mod yard;
 
@@ -16,8 +18,9 @@ use std::sync::Arc;
 use winit::{
     application::ApplicationHandler,
     dpi::PhysicalPosition,
-    event::{MouseButton, WindowEvent},
+    event::{ElementState, KeyEvent, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy},
+    keyboard::{KeyCode, PhysicalKey},
     window::WindowId,
 };
 
@@ -64,6 +67,17 @@ impl ApplicationHandler<Gpu> for App {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => gpu.resize(size),
             WindowEvent::RedrawRequested => gpu.render(),
+            // A tecla C mostra ou esconde o caminho do Sol.
+            WindowEvent::KeyboardInput {
+                event:
+                    KeyEvent {
+                        physical_key: PhysicalKey::Code(KeyCode::KeyC),
+                        state: ElementState::Pressed,
+                        repeat: false,
+                        ..
+                    },
+                ..
+            } => gpu.toggle_sun_path(),
             WindowEvent::MouseInput {
                 state,
                 button: MouseButton::Left,

@@ -1,6 +1,9 @@
 use glam::{Mat4, Vec3, vec3};
 
-use crate::shape::Shape;
+use crate::{
+    color::rgb,
+    shape::{Shape, place},
+};
 
 /// Monta o quintal. Uma unidade é um metro, e o chão fica em y = 0.
 pub fn build() -> Shape {
@@ -203,18 +206,4 @@ fn add_details(yard: &mut Shape) {
 
     // Uma bola esquecida.
     yard.add_sphere(place(Vec3::splat(0.4), vec3(3.4, 0.2, -1.2)), red);
-}
-
-/// Matriz que dá a uma forma de lado 1 este tamanho e este centro.
-fn place(size: Vec3, center: Vec3) -> Mat4 {
-    Mat4::from_translation(center) * Mat4::from_scale(size)
-}
-
-/// Converte uma cor hexadecimal, como 0xF1A7FE, para os valores lineares da GPU.
-fn rgb(hex: u32) -> [f32; 3] {
-    let channel = |shift: u32| {
-        let value = (hex >> shift) & 0xFF;
-        (value as f32 / 255.0).powf(2.2)
-    };
-    [channel(16), channel(8), channel(0)]
 }

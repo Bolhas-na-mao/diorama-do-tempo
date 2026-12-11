@@ -50,3 +50,8 @@ impl Shape {
         }
     }
 }
+
+/// Matriz que dá a uma forma de lado 1 este tamanho e este centro.
+pub fn place(size: Vec3, center: Vec3) -> Mat4 {
+    Mat4::from_translation(center) * Mat4::from_scale(size)
+}

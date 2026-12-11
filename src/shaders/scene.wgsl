@@ -75,3 +75,9 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let color = input.color * (sunlight + AMBIENT);
     return vec4<f32>(color, 1.0);
 }
+
+// Para o que brilha por conta própria: a cor sai como é, sem luz nem sombra.
+@fragment
+fn fs_glow(input: VertexOutput) -> @location(0) vec4<f32> {
+    return vec4<f32>(input.color, 1.0);
+}
