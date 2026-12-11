@@ -3,6 +3,7 @@ mod cube;
 mod gpu;
 mod mesh;
 mod platform;
+mod round;
 mod scene;
 mod shadow;
 mod shape;
