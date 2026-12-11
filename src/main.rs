@@ -4,6 +4,8 @@ mod gpu;
 mod ground;
 mod mesh;
 mod platform;
+mod scene;
+mod sun;
 mod vertex;
 
 use std::sync::Arc;

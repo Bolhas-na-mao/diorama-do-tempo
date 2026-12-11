@@ -1,11 +1,15 @@
-// Direção que aponta da cena para o Sol: leste, bem alto e um pouco ao sul.
-const TO_SUN = vec3<f32>(0.5, 0.8, 0.25);
-
 // A luz que chega de todos os lados, para a sombra não ficar preta.
 const AMBIENT = 0.15;
 
-// Leva um ponto do mundo para a tela. É igual para todos os vértices.
-@group(0) @binding(0) var<uniform> view_projection: mat4x4<f32>;
+// Os valores que valem para a cena inteira.
+struct Scene {
+    // Leva um ponto do mundo para a tela.
+    view_projection: mat4x4<f32>,
+    // Direção que aponta da cena para o Sol.
+    to_sun: vec4<f32>,
+}
+
+@group(0) @binding(0) var<uniform> scene: Scene;
 
 // O que chega do buffer para cada vértice.
 struct VertexInput {
@@ -27,7 +31,7 @@ struct VertexOutput {
 @vertex
 fn vs_main(input: VertexInput) -> VertexOutput {
     var output: VertexOutput;
-    output.position = view_projection * vec4<f32>(input.position, 1.0);
+    output.position = scene.view_projection * vec4<f32>(input.position, 1.0);
     output.color = input.color;
     output.normal = input.normal;
     return output;
@@ -37,7 +41,12 @@ fn vs_main(input: VertexInput) -> VertexOutput {
 @fragment
 fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     // 1 se a face aponta para o Sol, 0 se está de lado ou de costas.
-    let sunlight = max(dot(normalize(input.normal), normalize(TO_SUN)), 0.0);
+    var sunlight = max(dot(normalize(input.normal), scene.to_sun.xyz), 0.0);
+
+    // Com o Sol abaixo do horizonte, é noite.
+    if (scene.to_sun.y < 0.0) {
+        sunlight = 0.0;
+    }
 
     let color = input.color * (sunlight + AMBIENT);
     return vec4<f32>(color, 1.0);

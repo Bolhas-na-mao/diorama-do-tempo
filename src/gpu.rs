@@ -3,7 +3,7 @@ use std::sync::Arc;
 use wgpu::{CurrentSurfaceTexture, util::DeviceExt};
 use winit::{dpi::PhysicalSize, window::Window};
 
-use crate::{camera, cube, ground, mesh::Mesh, vertex::Vertex};
+use crate::{camera, cube, ground, mesh::Mesh, scene::SceneUniform, sun::Moment, vertex::Vertex};
 
 /// Azul do Bolhas (#C4EFFF) em valores lineares, que é como a GPU calcula cor.
 const BACKGROUND: wgpu::Color = wgpu::Color {
@@ -11,6 +11,14 @@ const BACKGROUND: wgpu::Color = wgpu::Color {
     g: 0.863,
     b: 1.0,
     a: 1.0,
+};
+
+/// O momento mostrado na cena: 9h de 11 de dezembro, no trópico de Capricórnio.
+const MOMENT: Moment = Moment {
+    day: 345.0,
+    hour: 9.0,
+    latitude: -23.44,
+    tilt: 23.44,
 };
 
 /// Cada pixel do depth buffer é um número de 32 bits.
@@ -26,8 +34,8 @@ pub struct Gpu {
     pipeline: wgpu::RenderPipeline,
     meshes: Vec<Mesh>,
     depth_view: wgpu::TextureView,
-    camera_buffer: wgpu::Buffer,
-    camera_bind_group: wgpu::BindGroup,
+    scene_buffer: wgpu::Buffer,
+    scene_bind_group: wgpu::BindGroup,
 }
 
 impl Gpu {
@@ -85,19 +93,19 @@ impl Gpu {
         let depth_view = create_depth_view(&device, &config);
 
         // A matriz da câmera muda com a janela, então o buffer aceita novas cópias.
-        let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("câmera"),
-            contents: bytemuck::bytes_of(&camera_matrix(&config)),
+        let scene_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("valores da cena"),
+            contents: bytemuck::bytes_of(&scene_uniform(&config)),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
 
-        // Liga o buffer da câmera ao @group(0) @binding(0) do shader.
-        let camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("câmera"),
+        // Liga o buffer da cena ao @group(0) @binding(0) do shader.
+        let scene_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("valores da cena"),
             layout: &pipeline.get_bind_group_layout(0),
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
-                resource: camera_buffer.as_entire_binding(),
+                resource: scene_buffer.as_entire_binding(),
             }],
         });
 
@@ -110,8 +118,8 @@ impl Gpu {
             pipeline,
             meshes,
             depth_view,
-            camera_buffer,
-            camera_bind_group,
+            scene_buffer,
+            scene_bind_group,
         }
     }
 
@@ -129,9 +137,9 @@ impl Gpu {
         self.surface.configure(&self.device, &self.config);
         self.depth_view = create_depth_view(&self.device, &self.config);
         self.queue.write_buffer(
-            &self.camera_buffer,
+            &self.scene_buffer,
             0,
-            bytemuck::bytes_of(&camera_matrix(&self.config)),
+            bytemuck::bytes_of(&scene_uniform(&self.config)),
         );
         self.window.request_redraw();
     }
@@ -189,7 +197,7 @@ impl Gpu {
             ..Default::default()
         });
         pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.camera_bind_group, &[]);
+        pass.set_bind_group(0, &self.scene_bind_group, &[]);
         for mesh in &self.meshes {
             mesh.draw(&mut pass);
         }
@@ -202,9 +210,12 @@ impl Gpu {
     }
 }
 
-/// A matriz da câmera no formato que a GPU lê: 4 colunas de 4 números.
-fn camera_matrix(config: &wgpu::SurfaceConfiguration) -> [[f32; 4]; 4] {
-    camera::view_projection(config.width, config.height).to_cols_array_2d()
+/// Calcula os valores da cena: a câmera depende da janela, e o Sol, do momento.
+fn scene_uniform(config: &wgpu::SurfaceConfiguration) -> SceneUniform {
+    SceneUniform::new(
+        camera::view_projection(config.width, config.height),
+        MOMENT.sun_direction(),
+    )
 }
 
 /// Cria o depth buffer: uma imagem do tamanho da janela que guarda distâncias.
