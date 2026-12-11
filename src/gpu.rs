@@ -29,7 +29,11 @@ pub struct Gpu {
 
 impl Gpu {
     pub async fn new(window: Arc<Window>) -> Self {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        // No navegador, usa WebGPU se houver; senão, WebGL.
+        let instance = wgpu::util::new_instance_with_webgpu_detection(
+            wgpu::InstanceDescriptor::new_without_display_handle(),
+        )
+        .await;
 
         // Surface: a área da janela onde a GPU pode desenhar.
         let surface = instance
@@ -50,17 +54,24 @@ impl Gpu {
 
         // Device cria recursos na GPU; Queue envia trabalho para ela.
         let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor::default())
+            .request_device(&wgpu::DeviceDescriptor {
+                // Pede só o que o WebGL também oferece, exceto no tamanho da imagem.
+                required_limits: wgpu::Limits::downlevel_webgl2_defaults()
+                    .using_resolution(adapter.limits()),
+                ..Default::default()
+            })
             .await
             .expect("a GPU recusou a conexão");
 
         let size = window.inner_size();
-        let config = surface
+        let mut config = surface
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .expect("a GPU não suporta esta janela");
+        // O navegador não converte as cores para sRGB sozinho: pedimos uma view que converta.
+        config.view_formats.push(config.format.add_srgb_suffix());
         surface.configure(&device, &config);
 
-        let pipeline = create_pipeline(&device, config.format);
+        let pipeline = create_pipeline(&device, config.format.add_srgb_suffix());
 
         // Copia o cubo para a memória da GPU.
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -92,8 +103,6 @@ impl Gpu {
             }],
         });
 
-        window.request_redraw();
-
         Self {
             window,
             surface,
@@ -106,6 +115,10 @@ impl Gpu {
             camera_buffer,
             camera_bind_group,
         }
+    }
+
+    pub fn request_redraw(&self) {
+        self.window.request_redraw();
     }
 
     pub fn resize(&mut self, size: PhysicalSize<u32>) {
@@ -145,7 +158,10 @@ impl Gpu {
                 return;
             }
         };
-        let view = frame.texture.create_view(&Default::default());
+        let view = frame.texture.create_view(&wgpu::TextureViewDescriptor {
+            format: Some(self.config.format.add_srgb_suffix()),
+            ..Default::default()
+        });
 
         // O encoder anota os comandos; nada é executado ainda.
         let mut encoder = self.device.create_command_encoder(&Default::default());

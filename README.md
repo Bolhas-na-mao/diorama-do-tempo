@@ -9,3 +9,21 @@ Feito em Rust com [wgpu](https://wgpu.rs). Em desenvolvimento.
 ```bash
 cargo run
 ```
+
+### No navegador
+
+Uma vez, para instalar as ferramentas:
+
+```bash
+rustup target add wasm32-unknown-unknown
+```
+
+```bash
+cargo install --locked trunk
+```
+
+Depois, para abrir em `http://localhost:8080`:
+
+```bash
+trunk serve
+```

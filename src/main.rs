@@ -1,6 +1,7 @@
 mod camera;
 mod cube;
 mod gpu;
+mod platform;
 mod vertex;
 
 use std::sync::Arc;
@@ -8,36 +9,45 @@ use std::sync::Arc;
 use winit::{
     application::ApplicationHandler,
     event::WindowEvent,
-    event_loop::{ActiveEventLoop, EventLoop},
-    window::{Window, WindowId},
+    event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy},
+    window::WindowId,
 };
 
 use gpu::Gpu;
 
-/// O aplicativo começa sem janela: o sistema avisa quando ela pode ser criada.
-#[derive(Default)]
 struct App {
+    /// Um canal para mandar a GPU ao loop de eventos quando ela ficar pronta.
+    proxy: EventLoopProxy<Gpu>,
+    /// O aplicativo começa sem janela: o sistema avisa quando ela pode ser criada.
     gpu: Option<Gpu>,
 }
 
-impl ApplicationHandler for App {
+impl ApplicationHandler<Gpu> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.gpu.is_some() {
             return;
         }
-
-        let attributes = Window::default_attributes().with_title("Diorama do Tempo");
         let window = event_loop
-            .create_window(attributes)
+            .create_window(platform::window_attributes())
             .expect("não foi possível criar a janela");
 
-        // A conversa com a GPU é assíncrona; o pollster espera ela terminar.
-        self.gpu = Some(pollster::block_on(Gpu::new(Arc::new(window))));
+        // No navegador não dá para parar e esperar: a GPU avisa quando estiver pronta.
+        let proxy = self.proxy.clone();
+        platform::run_async(async move {
+            let gpu = Gpu::new(Arc::new(window)).await;
+            // Só falha se o aplicativo já fechou, e aí não há o que fazer.
+            let _ = proxy.send_event(gpu);
+        });
+    }
+
+    /// A GPU ficou pronta.
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, gpu: Gpu) {
+        gpu.request_redraw();
+        self.gpu = Some(gpu);
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         let Some(gpu) = &mut self.gpu else { return };
-
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => gpu.resize(size),
@@ -48,10 +58,14 @@ impl ApplicationHandler for App {
 }
 
 fn main() {
-    env_logger::init();
+    platform::init_logging();
 
-    let event_loop = EventLoop::new().expect("não foi possível iniciar o loop de eventos");
-    event_loop
-        .run_app(&mut App::default())
-        .expect("o loop de eventos falhou");
+    let event_loop = EventLoop::with_user_event()
+        .build()
+        .expect("não foi possível iniciar o loop de eventos");
+    let app = App {
+        proxy: event_loop.create_proxy(),
+        gpu: None,
+    };
+    platform::run_app(event_loop, app);
 }
