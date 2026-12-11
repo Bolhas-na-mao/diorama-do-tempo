@@ -3,7 +3,7 @@ use std::sync::Arc;
 use wgpu::{CurrentSurfaceTexture, util::DeviceExt};
 use winit::{dpi::PhysicalSize, window::Window};
 
-use crate::{camera, cube, vertex::Vertex};
+use crate::{camera, cube, ground, mesh::Mesh, vertex::Vertex};
 
 /// Azul do Bolhas (#C4EFFF) em valores lineares, que é como a GPU calcula cor.
 const BACKGROUND: wgpu::Color = wgpu::Color {
@@ -13,6 +13,9 @@ const BACKGROUND: wgpu::Color = wgpu::Color {
     a: 1.0,
 };
 
+/// Cada pixel do depth buffer é um número de 32 bits.
+const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+
 /// Tudo o que é preciso para desenhar numa janela.
 pub struct Gpu {
     window: Arc<Window>,
@@ -21,8 +24,8 @@ pub struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
-    vertex_buffer: wgpu::Buffer,
-    index_buffer: wgpu::Buffer,
+    meshes: Vec<Mesh>,
+    depth_view: wgpu::TextureView,
     camera_buffer: wgpu::Buffer,
     camera_bind_group: wgpu::BindGroup,
 }
@@ -73,18 +76,13 @@ impl Gpu {
 
         let pipeline = create_pipeline(&device, config.format.add_srgb_suffix());
 
-        // Copia o cubo para a memória da GPU.
-        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("vértices do cubo"),
-            contents: bytemuck::cast_slice(&cube::VERTICES),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
+        // Copia as formas para a memória da GPU.
+        let meshes = vec![
+            Mesh::new(&device, &cube::VERTICES, &cube::INDICES),
+            Mesh::new(&device, &ground::VERTICES, &ground::INDICES),
+        ];
 
-        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("índices do cubo"),
-            contents: bytemuck::cast_slice(&cube::INDICES),
-            usage: wgpu::BufferUsages::INDEX,
-        });
+        let depth_view = create_depth_view(&device, &config);
 
         // A matriz da câmera muda com a janela, então o buffer aceita novas cópias.
         let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -110,8 +108,8 @@ impl Gpu {
             device,
             queue,
             pipeline,
-            vertex_buffer,
-            index_buffer,
+            meshes,
+            depth_view,
             camera_buffer,
             camera_bind_group,
         }
@@ -129,6 +127,7 @@ impl Gpu {
         self.config.width = size.width;
         self.config.height = size.height;
         self.surface.configure(&self.device, &self.config);
+        self.depth_view = create_depth_view(&self.device, &self.config);
         self.queue.write_buffer(
             &self.camera_buffer,
             0,
@@ -166,7 +165,7 @@ impl Gpu {
         // O encoder anota os comandos; nada é executado ainda.
         let mut encoder = self.device.create_command_encoder(&Default::default());
 
-        // Limpa a tela e desenha o cubo.
+        // Limpa a tela e desenha as formas.
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("fundo"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -178,13 +177,22 @@ impl Gpu {
                     store: wgpu::StoreOp::Store,
                 },
             })],
+            // 1 é a maior distância possível: no início, nada está na frente de nada.
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &self.depth_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Discard,
+                }),
+                stencil_ops: None,
+            }),
             ..Default::default()
         });
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.camera_bind_group, &[]);
-        pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-        pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
-        pass.draw_indexed(0..cube::INDICES.len() as u32, 0, 0..1);
+        for mesh in &self.meshes {
+            mesh.draw(&mut pass);
+        }
         drop(pass);
 
         // Agora sim: envia os comandos e mostra o resultado na janela.
@@ -197,6 +205,29 @@ impl Gpu {
 /// A matriz da câmera no formato que a GPU lê: 4 colunas de 4 números.
 fn camera_matrix(config: &wgpu::SurfaceConfiguration) -> [[f32; 4]; 4] {
     camera::view_projection(config.width, config.height).to_cols_array_2d()
+}
+
+/// Cria o depth buffer: uma imagem do tamanho da janela que guarda distâncias.
+fn create_depth_view(
+    device: &wgpu::Device,
+    config: &wgpu::SurfaceConfiguration,
+) -> wgpu::TextureView {
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("profundidade"),
+        size: wgpu::Extent3d {
+            width: config.width,
+            height: config.height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: DEPTH_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    texture.create_view(&Default::default())
 }
 
 /// Monta o "programa de desenho": quais shaders usar e como interpretar o resultado.
@@ -217,7 +248,14 @@ fn create_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::
             cull_mode: Some(wgpu::Face::Back),
             ..Default::default()
         },
-        depth_stencil: None,
+        // Só desenha o pixel se ele estiver mais perto que o anterior.
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::Less),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: &shader,
