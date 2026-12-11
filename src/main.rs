@@ -1,3 +1,5 @@
+mod camera;
+mod cube;
 mod gpu;
 mod vertex;
 

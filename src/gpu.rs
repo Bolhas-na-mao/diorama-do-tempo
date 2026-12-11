@@ -3,7 +3,7 @@ use std::sync::Arc;
 use wgpu::{CurrentSurfaceTexture, util::DeviceExt};
 use winit::{dpi::PhysicalSize, window::Window};
 
-use crate::vertex::{TRIANGLE, Vertex};
+use crate::{camera, cube, vertex::Vertex};
 
 /// Azul do Bolhas (#C4EFFF) em valores lineares, que é como a GPU calcula cor.
 const BACKGROUND: wgpu::Color = wgpu::Color {
@@ -22,6 +22,9 @@ pub struct Gpu {
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
     vertex_buffer: wgpu::Buffer,
+    index_buffer: wgpu::Buffer,
+    camera_buffer: wgpu::Buffer,
+    camera_bind_group: wgpu::BindGroup,
 }
 
 impl Gpu {
@@ -59,11 +62,34 @@ impl Gpu {
 
         let pipeline = create_pipeline(&device, config.format);
 
-        // Copia os vértices para a memória da GPU.
+        // Copia o cubo para a memória da GPU.
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("vértices do triângulo"),
-            contents: bytemuck::cast_slice(&TRIANGLE),
+            label: Some("vértices do cubo"),
+            contents: bytemuck::cast_slice(&cube::VERTICES),
             usage: wgpu::BufferUsages::VERTEX,
+        });
+
+        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("índices do cubo"),
+            contents: bytemuck::cast_slice(&cube::INDICES),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+
+        // A matriz da câmera muda com a janela, então o buffer aceita novas cópias.
+        let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("câmera"),
+            contents: bytemuck::bytes_of(&camera_matrix(&config)),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+
+        // Liga o buffer da câmera ao @group(0) @binding(0) do shader.
+        let camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("câmera"),
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: camera_buffer.as_entire_binding(),
+            }],
         });
 
         window.request_redraw();
@@ -76,6 +102,9 @@ impl Gpu {
             queue,
             pipeline,
             vertex_buffer,
+            index_buffer,
+            camera_buffer,
+            camera_bind_group,
         }
     }
 
@@ -87,6 +116,11 @@ impl Gpu {
         self.config.width = size.width;
         self.config.height = size.height;
         self.surface.configure(&self.device, &self.config);
+        self.queue.write_buffer(
+            &self.camera_buffer,
+            0,
+            bytemuck::bytes_of(&camera_matrix(&self.config)),
+        );
         self.window.request_redraw();
     }
 
@@ -116,7 +150,7 @@ impl Gpu {
         // O encoder anota os comandos; nada é executado ainda.
         let mut encoder = self.device.create_command_encoder(&Default::default());
 
-        // Limpa a tela e desenha o triângulo.
+        // Limpa a tela e desenha o cubo.
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("fundo"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -131,8 +165,10 @@ impl Gpu {
             ..Default::default()
         });
         pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.camera_bind_group, &[]);
         pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-        pass.draw(0..TRIANGLE.len() as u32, 0..1);
+        pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+        pass.draw_indexed(0..cube::INDICES.len() as u32, 0, 0..1);
         drop(pass);
 
         // Agora sim: envia os comandos e mostra o resultado na janela.
@@ -142,12 +178,17 @@ impl Gpu {
     }
 }
 
+/// A matriz da câmera no formato que a GPU lê: 4 colunas de 4 números.
+fn camera_matrix(config: &wgpu::SurfaceConfiguration) -> [[f32; 4]; 4] {
+    camera::view_projection(config.width, config.height).to_cols_array_2d()
+}
+
 /// Monta o "programa de desenho": quais shaders usar e como interpretar o resultado.
 fn create_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
-    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/triangle.wgsl"));
+    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/scene.wgsl"));
 
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("triângulo"),
+        label: Some("cena"),
         layout: None,
         vertex: wgpu::VertexState {
             module: &shader,
@@ -155,7 +196,11 @@ fn create_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::
             compilation_options: Default::default(),
             buffers: &[Some(Vertex::LAYOUT)],
         },
-        primitive: wgpu::PrimitiveState::default(),
+        primitive: wgpu::PrimitiveState {
+            // Não desenha os triângulos que estão de costas para a câmera.
+            cull_mode: Some(wgpu::Face::Back),
+            ..Default::default()
+        },
         depth_stencil: None,
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
