@@ -13,7 +13,8 @@ use std::sync::Arc;
 
 use winit::{
     application::ApplicationHandler,
-    event::WindowEvent,
+    dpi::PhysicalPosition,
+    event::{MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy},
     window::WindowId,
 };
@@ -25,6 +26,10 @@ struct App {
     proxy: EventLoopProxy<Gpu>,
     /// O aplicativo começa sem janela: o sistema avisa quando ela pode ser criada.
     gpu: Option<Gpu>,
+    /// Onde o mouse está, em pixels.
+    cursor: PhysicalPosition<f64>,
+    /// Se o botão esquerdo está apertado.
+    dragging: bool,
 }
 
 impl ApplicationHandler<Gpu> for App {
@@ -57,6 +62,17 @@ impl ApplicationHandler<Gpu> for App {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => gpu.resize(size),
             WindowEvent::RedrawRequested => gpu.render(),
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Left,
+                ..
+            } => self.dragging = state.is_pressed(),
+            WindowEvent::CursorMoved { position, .. } => {
+                if self.dragging {
+                    gpu.drag(position.x - self.cursor.x, position.y - self.cursor.y);
+                }
+                self.cursor = position;
+            }
             _ => {}
         }
     }
@@ -71,6 +87,8 @@ fn main() {
     let app = App {
         proxy: event_loop.create_proxy(),
         gpu: None,
+        cursor: PhysicalPosition::default(),
+        dragging: false,
     };
     platform::run_app(event_loop, app);
 }

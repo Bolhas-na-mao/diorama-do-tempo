@@ -4,7 +4,8 @@ use wgpu::{CurrentSurfaceTexture, util::DeviceExt};
 use winit::{dpi::PhysicalSize, window::Window};
 
 use crate::{
-    camera, cube, ground,
+    camera::Camera,
+    cube, ground,
     mesh::Mesh,
     scene::SceneUniform,
     shadow::{self, ShadowMap},
@@ -39,6 +40,7 @@ pub struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
+    camera: Camera,
     meshes: Vec<Mesh>,
     depth_view: wgpu::TextureView,
     shadow_map: ShadowMap,
@@ -93,6 +95,8 @@ impl Gpu {
         let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/scene.wgsl"));
         let pipeline = create_pipeline(&device, &shader, config.format.add_srgb_suffix());
 
+        let camera = Camera::default();
+
         // Copia as formas para a memória da GPU.
         let meshes = vec![
             Mesh::new(&device, &cube::VERTICES, &cube::INDICES),
@@ -101,10 +105,10 @@ impl Gpu {
 
         let depth_view = create_depth_view(&device, &config);
 
-        // A matriz da câmera muda com a janela, então o buffer aceita novas cópias.
+        // A câmera se move, então o buffer aceita novas cópias.
         let scene_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("valores da cena"),
-            contents: bytemuck::bytes_of(&scene_uniform(&config)),
+            contents: bytemuck::bytes_of(&scene_uniform(&camera, &config)),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
 
@@ -137,6 +141,7 @@ impl Gpu {
             device,
             queue,
             pipeline,
+            camera,
             meshes,
             depth_view,
             shadow_map,
@@ -158,12 +163,27 @@ impl Gpu {
         self.config.height = size.height;
         self.surface.configure(&self.device, &self.config);
         self.depth_view = create_depth_view(&self.device, &self.config);
-        self.queue.write_buffer(
-            &self.scene_buffer,
-            0,
-            bytemuck::bytes_of(&scene_uniform(&self.config)),
-        );
+        self.update_scene();
         self.window.request_redraw();
+    }
+
+    /// Gira a câmera. Arrastar por toda a altura da janela dá meia-volta.
+    pub fn drag(&mut self, dx: f64, dy: f64) {
+        let degrees_per_pixel = 180.0 / self.config.height as f32;
+        // O cenário segue o mouse, então a câmera vai para o lado oposto.
+        self.camera.orbit(
+            -dx as f32 * degrees_per_pixel,
+            dy as f32 * degrees_per_pixel,
+        );
+        self.update_scene();
+        self.window.request_redraw();
+    }
+
+    /// Envia à GPU os valores atuais da cena.
+    fn update_scene(&self) {
+        let scene = scene_uniform(&self.camera, &self.config);
+        self.queue
+            .write_buffer(&self.scene_buffer, 0, bytemuck::bytes_of(&scene));
     }
 
     pub fn render(&mut self) {
@@ -235,11 +255,11 @@ impl Gpu {
     }
 }
 
-/// Calcula os valores da cena: a câmera depende da janela, e o Sol, do momento.
-fn scene_uniform(config: &wgpu::SurfaceConfiguration) -> SceneUniform {
+/// Calcula os valores da cena: a visão da câmera e a posição do Sol.
+fn scene_uniform(camera: &Camera, config: &wgpu::SurfaceConfiguration) -> SceneUniform {
     let to_sun = MOMENT.sun_direction();
     SceneUniform::new(
-        camera::view_projection(config.width, config.height),
+        camera.view_projection(config.width, config.height),
         shadow::sun_view_projection(to_sun),
         to_sun,
     )
