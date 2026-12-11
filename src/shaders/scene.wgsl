@@ -1,5 +1,5 @@
 // A luz que chega de todos os lados, para a sombra não ficar preta.
-const AMBIENT = 0.15;
+const AMBIENT = 0.3;
 
 // Os valores que valem para a cena inteira.
 struct Scene {

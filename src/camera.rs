@@ -3,6 +3,9 @@ use glam::{
     camera::rh::{proj::directx::perspective, view::look_at_mat4},
 };
 
+/// O ponto para onde a câmera olha, um pouco acima do chão.
+const TARGET: Vec3 = Vec3::new(0.0, 0.8, 0.0);
+
 /// Uma câmera que gira em torno do centro da cena. Ângulos em graus.
 pub struct Camera {
     /// De que lado ela está: 0 é o sul, 90 é o leste.
@@ -15,9 +18,9 @@ pub struct Camera {
 impl Default for Camera {
     fn default() -> Self {
         Self {
-            yaw: 36.0,
+            yaw: 143.0,
             pitch: 26.0,
-            distance: 5.5,
+            distance: 16.0,
         }
     }
 }
@@ -36,7 +39,7 @@ impl Camera {
         // Numa janela estreita, a câmera se afasta para a cena caber na largura.
         let distance = self.distance / aspect.min(1.0);
 
-        let view = look_at_mat4(self.direction() * distance, Vec3::ZERO, Vec3::Y);
+        let view = look_at_mat4(TARGET + self.direction() * distance, TARGET, Vec3::Y);
 
         // A perspectiva. O wgpu usa a convenção de profundidade do DirectX: de 0 a 1.
         let projection = perspective(45_f32.to_radians(), aspect, 0.1, 100.0);

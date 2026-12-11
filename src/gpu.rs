@@ -5,12 +5,12 @@ use winit::{dpi::PhysicalSize, window::Window};
 
 use crate::{
     camera::Camera,
-    cube, ground,
     mesh::Mesh,
     scene::SceneUniform,
     shadow::{self, ShadowMap},
     sun::Moment,
     vertex::Vertex,
+    yard,
 };
 
 /// Azul do Bolhas (#C4EFFF) em valores lineares, que é como a GPU calcula cor.
@@ -21,10 +21,10 @@ const BACKGROUND: wgpu::Color = wgpu::Color {
     a: 1.0,
 };
 
-/// O momento mostrado na cena: 16h de 11 de dezembro, no trópico de Capricórnio.
+/// O momento mostrado na cena: 9h de 11 de dezembro, no trópico de Capricórnio.
 const MOMENT: Moment = Moment {
     day: 345.0,
-    hour: 16.0,
+    hour: 9.0,
     latitude: -23.44,
     tilt: 23.44,
 };
@@ -97,11 +97,9 @@ impl Gpu {
 
         let camera = Camera::default();
 
-        // Copia as formas para a memória da GPU.
-        let meshes = vec![
-            Mesh::new(&device, &cube::VERTICES, &cube::INDICES),
-            Mesh::new(&device, &ground::VERTICES, &ground::INDICES),
-        ];
+        // Monta o quintal e o copia para a memória da GPU.
+        let yard = yard::build();
+        let meshes = vec![Mesh::new(&device, &yard.vertices, &yard.indices)];
 
         let depth_view = create_depth_view(&device, &config);
 

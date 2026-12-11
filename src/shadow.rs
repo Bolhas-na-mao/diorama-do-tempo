@@ -9,10 +9,10 @@ use crate::{gpu::DEPTH_FORMAT, mesh::Mesh, vertex::Vertex};
 const MAP_SIZE: u32 = 2048;
 
 /// Metade do lado da área coberta pelo mapa. Precisa caber a cena inteira.
-const REACH: f32 = 2.5;
+const REACH: f32 = 8.0;
 
 /// Distância da câmera do Sol até o centro da cena.
-const DISTANCE: f32 = 5.0;
+const DISTANCE: f32 = 15.0;
 
 /// Matriz que leva um ponto do mundo para o mapa de sombra: a cena vista do Sol.
 pub fn sun_view_projection(to_sun: Vec3) -> Mat4 {
