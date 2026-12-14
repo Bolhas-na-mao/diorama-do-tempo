@@ -53,14 +53,14 @@ mod desktop {
 #[cfg(target_arch = "wasm32")]
 mod web {
     use wasm_bindgen::{JsCast, closure::Closure};
-    use web_sys::{Element, HtmlCanvasElement, HtmlInputElement};
+    use web_sys::{Element, HtmlCanvasElement, HtmlInputElement, PointerEvent};
     use winit::{
         event_loop::{EventLoop, EventLoopProxy},
         platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys},
         window::{Window, WindowAttributes},
     };
 
-    use crate::{App, Message, sun::Moment, text};
+    use crate::{App, Field, Message, instruments, sun::Moment, text};
 
     /// Mostra os erros do Rust no console do navegador.
     pub fn init_logging() {
@@ -91,17 +91,53 @@ mod web {
             .unwrap_or_else(|| panic!("a página não tem o elemento #{id} esperado"))
     }
 
-    /// Os ids dos seletores na página, um para cada campo do momento.
-    const SLIDERS: [&str; 4] = ["day", "hour", "latitude", "tilt"];
-
     /// Faz os controles da página mandarem mensagens ao loop de eventos.
     pub fn connect_controls(proxy: &EventLoopProxy<Message>) {
-        // Qualquer seletor que mude manda o momento inteiro, lido da página.
-        for id in SLIDERS {
-            listen(id, "input", proxy, || Message::SetMoment(read_moment()));
-        }
+        drag("hour-dial", proxy, |x, y, _| {
+            Message::Set(Field::Hour, instruments::hour_from(x, y))
+        });
+        drag("year-chart", proxy, |x, _, width| {
+            Message::Set(Field::Day, instruments::day_from(x, width))
+        });
+        drag("globe", proxy, |_, y, _| {
+            Message::Set(Field::Latitude, instruments::latitude_from(y))
+        });
+        listen("tilt", "input", proxy, || {
+            Message::Set(
+                Field::Tilt,
+                element::<HtmlInputElement>("tilt").value_as_number() as f32,
+            )
+        });
         listen("play", "click", proxy, || Message::ToggleTime);
         listen("sun-path", "change", proxy, || Message::ToggleSunPath);
+    }
+
+    /// Faz um instrumento mandar uma mensagem quando é tocado ou arrastado.
+    /// A mensagem recebe a posição do toque, de 0 a 1 nos dois eixos, e a largura do instrumento.
+    fn drag(id: &str, proxy: &EventLoopProxy<Message>, message: fn(f32, f32, f32) -> Message) {
+        let instrument = element::<Element>(id);
+        let target = instrument.clone();
+        let proxy = proxy.clone();
+        let closure = Closure::<dyn FnMut(PointerEvent)>::new(move |event: PointerEvent| {
+            // Só conta com o botão apertado ou o dedo na tela.
+            if event.buttons() & 1 == 0 {
+                return;
+            }
+            // O arraste continua sendo deste instrumento mesmo se sair de cima dele.
+            if event.type_() == "pointerdown" {
+                let _ = target.set_pointer_capture(event.pointer_id());
+            }
+            let rect = target.get_bounding_client_rect();
+            let x = (f64::from(event.client_x()) - rect.left()) / rect.width();
+            let y = (f64::from(event.client_y()) - rect.top()) / rect.height();
+            let _ = proxy.send_event(message(x as f32, y as f32, rect.width() as f32));
+        });
+        for name in ["pointerdown", "pointermove"] {
+            instrument
+                .add_event_listener_with_callback(name, closure.as_ref().unchecked_ref())
+                .expect("não foi possível ouvir um instrumento");
+        }
+        closure.forget();
     }
 
     /// Faz um elemento mandar uma mensagem sempre que o evento acontecer.
@@ -117,24 +153,19 @@ mod web {
         closure.forget();
     }
 
-    /// Monta o momento com os valores dos seletores.
-    fn read_moment() -> Moment {
-        let value = |id| element::<HtmlInputElement>(id).value_as_number() as f32;
-        Moment {
-            day: value("day"),
-            hour: value("hour"),
-            latitude: value("latitude"),
-            tilt: value("tilt"),
-        }
-    }
-
     /// Mostra o estado atual nos seletores, nos textos e nos botões.
     pub fn show_state(_window: &Window, moment: &Moment, playing: bool, sun_path: bool) {
-        let values = [moment.day, moment.hour, moment.latitude, moment.tilt];
-        for (id, value) in SLIDERS.iter().zip(values) {
-            element::<HtmlInputElement>(id).set_value_as_number(value.into());
-        }
+        element::<Element>("hour-dial").set_inner_html(&instruments::clock(moment));
+        element::<Element>("globe").set_inner_html(&instruments::globe(moment));
 
+        // O ano é desenhado na largura que ele tem na tela, para o texto não esticar.
+        let year = element::<Element>("year-chart");
+        let width = year.client_width() as f32;
+        let view_box = format!("0 0 {width} {}", instruments::YEAR_HEIGHT);
+        let _ = year.set_attribute("viewBox", &view_box);
+        year.set_inner_html(&instruments::year(moment, width));
+
+        element::<HtmlInputElement>("tilt").set_value_as_number(moment.tilt.into());
         for (id, text) in text::describe(moment) {
             element::<Element>(id).set_text_content(Some(&text));
         }

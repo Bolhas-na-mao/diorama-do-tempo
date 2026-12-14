@@ -2,6 +2,9 @@ mod camera;
 mod color;
 mod cube;
 mod gpu;
+// Os instrumentos só existem na página, mas os testes rodam no desktop.
+#[cfg(any(target_arch = "wasm32", test))]
+mod instruments;
 mod mesh;
 mod platform;
 mod round;
@@ -26,7 +29,6 @@ use winit::{
 };
 
 use gpu::Gpu;
-use sun::Moment;
 
 /// O que chega ao loop de eventos vindo de fora dele.
 /// No desktop não há página, e só a primeira mensagem é usada.
@@ -34,12 +36,21 @@ use sun::Moment;
 pub enum Message {
     /// A GPU ficou pronta. Ela vem numa Box para a mensagem não ocupar o tamanho dela inteira.
     Ready(Box<Gpu>),
-    /// Um seletor mudou.
-    SetMoment(Moment),
+    /// Um instrumento mudou um campo do momento.
+    Set(Field, f32),
     /// O botão de animar foi apertado.
     ToggleTime,
     /// A opção do caminho do Sol mudou.
     ToggleSunPath,
+}
+
+/// Os campos do momento que a bancada muda.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub enum Field {
+    Day,
+    Hour,
+    Latitude,
+    Tilt,
 }
 
 struct App {
@@ -80,9 +91,9 @@ impl ApplicationHandler<Message> for App {
                 platform::connect_controls(&self.proxy);
                 self.gpu = Some(*gpu);
             }
-            Message::SetMoment(moment) => {
+            Message::Set(field, value) => {
                 if let Some(gpu) = &mut self.gpu {
-                    gpu.set_moment(moment);
+                    gpu.set(field, value);
                 }
             }
             Message::ToggleTime => {

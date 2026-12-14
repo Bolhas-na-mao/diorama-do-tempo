@@ -19,6 +19,8 @@
         --text: #faf8f5;
         --muted: #c2b6c9;
         --pink: #f1a7fe;
+        --sun: #ffd078;
+        --night: #4b5585;
         --ink: #231c29;
         --sans: "DM Sans", system-ui, sans-serif;
         --mono: "DM Mono", ui-monospace, monospace;
@@ -93,7 +95,7 @@
       /* A bancada: quatro instrumentos lado a lado. */
       .bench {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr)) 220px;
+        grid-template-columns: 148px minmax(0, 1fr) 148px 190px;
         gap: 28px;
         padding: 14px 20px 16px;
       }
@@ -122,6 +124,28 @@
         font-family: var(--mono);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
+      }
+      /* Os instrumentos: desenhados pelo Rust, arrastados com o mouse ou o dedo. */
+      svg {
+        display: block;
+        width: 100%;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      svg text {
+        font-family: var(--mono);
+        font-size: 11px;
+        fill: var(--muted);
+      }
+      .dial {
+        max-width: 148px;
+        margin-inline: auto;
+        cursor: grab;
+      }
+      #year-chart {
+        height: 104px;
+        cursor: ew-resize;
       }
       input[type="range"] {
         accent-color: var(--pink);
@@ -179,6 +203,11 @@
           gap: 18px 20px;
           padding: 14px 16px;
         }
+        /* O ano vem primeiro, na largura toda. */
+        .year {
+          order: -1;
+          grid-column: 1 / -1;
+        }
         .now {
           grid-column: 1 / -1;
         }
@@ -204,27 +233,27 @@
     <main class="bench">
       <section class="tool">
         <div class="row">
-          <h2><label for="hour">Hora solar</label></h2>
+          <h2>Hora solar</h2>
           <output class="val" id="clock"></output>
         </div>
-        <input id="hour" type="range" min="0" max="24" step="any" />
+        <svg id="hour-dial" class="dial" viewBox="0 0 148 148" aria-label="Hora solar"></svg>
       </section>
 
-      <section class="tool">
+      <section class="tool year">
         <div class="row">
-          <h2><label for="day">Dia do ano</label></h2>
+          <h2>Dia do ano</h2>
           <output class="val" id="date"></output>
         </div>
-        <input id="day" type="range" min="1" max="365" step="1" />
+        <svg id="year-chart" aria-label="Dia do ano"></svg>
         <button id="play">Animar</button>
       </section>
 
       <section class="tool">
         <div class="row">
-          <h2><label for="latitude">Latitude</label></h2>
+          <h2>Latitude</h2>
           <output class="val" id="latitude-text"></output>
         </div>
-        <input id="latitude" type="range" min="-90" max="90" step="any" />
+        <svg id="globe" class="dial" viewBox="0 0 148 148" aria-label="Latitude"></svg>
       </section>
 
       <section class="tool now">

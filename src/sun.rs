@@ -1,5 +1,21 @@
 use glam::Vec3;
 
+/// Os meses e quantos dias cada um tem. O ano tem 365 dias.
+pub const MONTHS: [(&str, u32); 12] = [
+    ("jan", 31),
+    ("fev", 28),
+    ("mar", 31),
+    ("abr", 30),
+    ("mai", 31),
+    ("jun", 30),
+    ("jul", 31),
+    ("ago", 31),
+    ("set", 30),
+    ("out", 31),
+    ("nov", 30),
+    ("dez", 31),
+];
+
 /// Como é o dia quanto à luz do Sol.
 #[derive(Debug, PartialEq)]
 pub enum Daylight {
@@ -38,20 +54,6 @@ impl Moment {
 
     /// O dia como numa folhinha: 345 vira "11 dez". O ano tem 365 dias.
     pub fn date(&self) -> String {
-        const MONTHS: [(&str, u32); 12] = [
-            ("jan", 31),
-            ("fev", 28),
-            ("mar", 31),
-            ("abr", 30),
-            ("mai", 31),
-            ("jun", 30),
-            ("jul", 31),
-            ("ago", 31),
-            ("set", 30),
-            ("out", 31),
-            ("nov", 30),
-            ("dez", 31),
-        ];
         let mut day = self.day as u32;
         for (month, length) in MONTHS {
             if day <= length {
@@ -112,7 +114,7 @@ impl Moment {
     }
 
     /// Latitude onde o Sol passa a pino neste dia, em radianos. É o que cria as estações.
-    fn declination(&self) -> f32 {
+    pub fn declination(&self) -> f32 {
         // Dias desde o início de 2026. As constantes abaixo são para esse ano.
         let days = self.day - 1.0 + self.hour / 24.0;
 

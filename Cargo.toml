@@ -21,4 +21,13 @@ console_error_panic_hook = "0.1"
 wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4"
 # A API do navegador. Cada parte usada precisa ser ligada aqui.
-web-sys = { version = "0.3.107", features = ["Document", "Element", "HtmlCanvasElement", "HtmlInputElement", "Window"] }
+web-sys = { version = "0.3.107", features = [
+    "Document",
+    "DomRect",
+    "Element",
+    "HtmlCanvasElement",
+    "HtmlInputElement",
+    "MouseEvent",
+    "PointerEvent",
+    "Window",
+] }

@@ -5,6 +5,7 @@ use wgpu::{CurrentSurfaceTexture, util::DeviceExt};
 use winit::{dpi::PhysicalSize, window::Window};
 
 use crate::{
+    Field,
     camera::Camera,
     mesh::Mesh,
     platform,
@@ -254,8 +255,20 @@ impl Gpu {
         self.set_moment(self.moment.at_hour(hour));
     }
 
+    /// Muda um campo do momento.
+    pub fn set(&mut self, field: Field, value: f32) {
+        let mut moment = self.moment;
+        match field {
+            Field::Day => moment.day = value,
+            Field::Hour => moment.hour = value,
+            Field::Latitude => moment.latitude = value,
+            Field::Tilt => moment.tilt = value,
+        }
+        self.set_moment(moment);
+    }
+
     /// Muda o momento da cena e redesenha.
-    pub fn set_moment(&mut self, moment: Moment) {
+    fn set_moment(&mut self, moment: Moment) {
         // O caminho não depende da hora: só é refeito se o resto mudou.
         if moment.at_hour(0.0) != self.moment.at_hour(0.0) {
             let path = sun_path::build(&moment);
