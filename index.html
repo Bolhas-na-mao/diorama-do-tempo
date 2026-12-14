@@ -34,10 +34,11 @@
         height: 100%;
         margin: 0;
       }
-      /* A cena ocupa o que sobrar; a bancada fica embaixo, do tamanho do conteúdo. */
+      /* Na tela larga, a cena ocupa o que sobrar, e a bancada é uma coluna à direita. */
       body {
         display: grid;
-        grid-template-rows: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) 380px;
+        grid-template-rows: 100%;
         overflow: hidden;
         background: var(--bench);
         color: var(--text);
@@ -96,12 +97,25 @@
         margin: 0;
       }
 
-      /* A bancada: quatro instrumentos lado a lado. */
+      /* A bancada: o ano em cima, os dois mostradores lado a lado e os dados embaixo.
+         Ela rola sozinha se não couber na altura. */
       .bench {
         display: grid;
-        grid-template-columns: 148px minmax(0, 1fr) 148px 190px;
-        gap: 28px;
-        padding: 14px 20px 16px;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        /* As linhas ficam do tamanho do conteúdo, juntas no alto. */
+        align-content: start;
+        gap: 22px 20px;
+        padding: 20px;
+        overflow-y: auto;
+        border-left: 1px solid var(--line);
+      }
+      /* O ano vem primeiro, na largura toda. */
+      .year {
+        order: -1;
+        grid-column: 1 / -1;
+      }
+      .now {
+        grid-column: 1 / -1;
       }
       .tool {
         display: flex;
@@ -194,26 +208,21 @@
         border-radius: 4px;
       }
 
-      /* No celular: a cena em cima, e a bancada em duas colunas, com rolagem. */
+      /* Na tela estreita: a cena em cima, e a mesma bancada embaixo. */
+      @media (max-width: 900px) {
+        body {
+          grid-template-columns: 100%;
+          grid-template-rows: 50% minmax(0, 1fr);
+        }
+        .bench {
+          gap: 18px 20px;
+          padding: 14px 16px;
+          border-left: 0;
+        }
+      }
       @media (max-width: 760px) {
         body {
           grid-template-rows: 44% minmax(0, 1fr);
-        }
-        .bench {
-          overflow-y: auto;
-          /* As linhas ficam do tamanho do conteúdo, juntas no alto. */
-          align-content: start;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-          gap: 18px 20px;
-          padding: 14px 16px;
-        }
-        /* O ano vem primeiro, na largura toda. */
-        .year {
-          order: -1;
-          grid-column: 1 / -1;
-        }
-        .now {
-          grid-column: 1 / -1;
         }
         h1 {
           left: 16px;

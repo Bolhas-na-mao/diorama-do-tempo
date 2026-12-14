@@ -133,7 +133,7 @@ pub fn year(moment: &Moment, width: f32) -> String {
             );
         }
         let middle = year_x(first_day + *length as f32 / 2.0, width);
-        let name = if width < 380.0 { &month[..1] } else { month };
+        let name = if width < 320.0 { &month[..1] } else { month };
         let label_y = YEAR_HEIGHT - 6.0;
         svg +=
             &format!(r#"<text x="{middle:.1}" y="{label_y}" text-anchor="middle">{name}</text>"#);
