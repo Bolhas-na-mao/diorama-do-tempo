@@ -19,6 +19,8 @@ pub struct Scene {
     pub sunlight: Vec3,
     /// A luz que vem do céu inteiro.
     pub ambient: Vec3,
+    /// A cor média do horizonte, para o céu abaixo dele.
+    pub horizon: Vec3,
     /// Quanto o céu girou e a latitude, em radianos: o que as estrelas precisam para achar seu lugar.
     pub sidereal_angle: f32,
     pub latitude: f32,
@@ -42,6 +44,7 @@ pub struct SceneUniform {
     sun_position: [f32; 4],
     sunlight: [f32; 4],
     ambient: [f32; 4],
+    horizon: [f32; 4],
     /// O giro do céu, a latitude e o tamanho da tela.
     sky: [f32; 4],
 }
@@ -60,6 +63,7 @@ impl Scene {
             sun_position: vector(self.sun_position),
             sunlight: vector(self.sunlight),
             ambient: vector(self.ambient),
+            horizon: vector(self.horizon),
             sky: [
                 self.sidereal_angle,
                 self.latitude,

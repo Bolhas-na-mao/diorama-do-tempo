@@ -467,6 +467,7 @@ fn scene_uniform(
         sun_position: to_sun * sun_path::RADIUS,
         sunlight: atmosphere::sunlight(to_sun),
         ambient: atmosphere::ambient(to_sun),
+        horizon: atmosphere::horizon(to_sun),
         sidereal_angle: moment.sidereal_angle(),
         latitude: moment.latitude.to_radians(),
         // A janela mede em pixels da tela; dividir pela densidade dá os pixels do CSS.

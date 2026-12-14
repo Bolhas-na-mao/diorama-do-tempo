@@ -18,6 +18,8 @@ struct Scene {
     sunlight: vec4<f32>,
     // A luz que vem do céu inteiro e ilumina as sombras.
     ambient: vec4<f32>,
+    // A cor média do horizonte em volta, igual de todos os lados.
+    horizon: vec4<f32>,
     // x: quanto o céu girou; y: a latitude, em radianos. z e w: o tamanho da tela, em pixels.
     sky: vec4<f32>,
 }
@@ -227,7 +229,8 @@ fn fs_sky(input: SkyOutput) -> @location(0) vec4<f32> {
     // O quintal flutua, sem chão em volta: abaixo do olhar mais baixo, repete-se a cor dele,
     // do mesmo lado do horizonte. Só subir o y e normalizar não serve: olhando quase reto
     // para baixo, x e z são quase zero, e a direção viraria "quase reto para cima", com o Sol.
-    var direction = view_direction(input.screen);
+    let view = view_direction(input.screen);
+    var direction = view;
     if (direction.y < LOWEST_VIEW) {
         // O lado do horizonte para onde se olha. Reto para baixo não há lado: vale qualquer um.
         let ground = length(direction.xz);
@@ -236,7 +239,10 @@ fn fs_sky(input: SkyOutput) -> @location(0) vec4<f32> {
         direction = vec3<f32>(side.x * along, LOWEST_VIEW, side.y * along);
     }
 
-    let sky = sky_light(direction, scene.to_sun.xyz) + NIGHT;
+    // Olhando para baixo, todos os lados se encontram num ponto. Para não fazer um bico ali,
+    // a cor se mistura com a média do horizonte, igual de todos os lados, quanto mais baixo.
+    let down = smoothstep(0.0, 0.6, -view.y);
+    let sky = mix(sky_light(direction, scene.to_sun.xyz), scene.horizon.rgb, down) + NIGHT;
 
     // Leva o brilho, que não tem limite, para o intervalo de 0 a 1 da tela, sem estourar.
     return vec4<f32>(1.0 - exp(-sky), 1.0);

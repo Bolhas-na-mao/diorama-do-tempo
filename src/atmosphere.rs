@@ -108,6 +108,23 @@ pub fn sunlight(to_sun: Vec3) -> Vec3 {
     white_balance(raw_sunlight(to_sun))
 }
 
+/// O olhar mais baixo que o céu mostra, como seno da altura. Igual ao LOWEST_VIEW do shader.
+const LOWEST_VIEW: f32 = 0.1;
+
+/// A cor média do horizonte em volta, sem balanço de branco, como o céu do shader.
+/// É para onde o céu abaixo do horizonte se apaga: igual de todos os lados.
+pub fn horizon(to_sun: Vec3) -> Vec3 {
+    let along = (1.0 - LOWEST_VIEW * LOWEST_VIEW).sqrt();
+    let sky: Vec3 = (0..8)
+        .map(|i| {
+            let azimuth = (i as f32 * 45.0).to_radians();
+            let direction = Vec3::new(along * azimuth.sin(), LOWEST_VIEW, along * azimuth.cos());
+            sky_light(direction, to_sun)
+        })
+        .sum();
+    sky / 8.0
+}
+
 /// A luz que vem do céu inteiro: o que ilumina as sombras.
 pub fn ambient(to_sun: Vec3) -> Vec3 {
     // Uma amostra do céu: o alto e seis direções a 20 graus do horizonte.
@@ -159,6 +176,12 @@ mod tests {
     fn day_sky_is_blue() {
         let sky = ambient(sun_at(45.0));
         assert!(sky.z > sky.y && sky.y > sky.x);
+    }
+
+    #[test]
+    fn horizon_is_dark_at_night_and_bright_by_day() {
+        assert!(horizon(sun_at(-30.0)).max_element() < 1e-3);
+        assert!(horizon(sun_at(45.0)).min_element() > 0.1);
     }
 
     #[test]
