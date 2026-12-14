@@ -19,6 +19,12 @@ impl Moment {
         Moment { hour, ..*self }
     }
 
+    /// A hora como num relógio: 14,5 vira "14:30".
+    pub fn clock(&self) -> String {
+        let minutes = (self.hour * 60.0) as u32;
+        format!("{:02}:{:02}", minutes / 60, minutes % 60)
+    }
+
     /// Direção que aponta para o Sol, com comprimento 1. Eixos: x = leste, y = cima, z = sul.
     pub fn sun_direction(&self) -> Vec3 {
         // O céu gira 15 graus por hora. Antes do meio-dia, o ângulo é negativo.
@@ -107,6 +113,19 @@ mod tests {
             assert_close(sun.x.atan2(-sun.z).to_degrees().rem_euclid(360.0), azimuth);
             assert_close(sun.y.asin().to_degrees(), altitude);
         }
+    }
+
+    #[test]
+    fn clock_shows_hours_and_minutes() {
+        let at = |hour| Moment {
+            day: 1.0,
+            hour,
+            latitude: 0.0,
+            tilt: EARTH_TILT,
+        };
+        assert_eq!(at(9.0).clock(), "09:00");
+        assert_eq!(at(14.5).clock(), "14:30");
+        assert_eq!(at(23.99).clock(), "23:59");
     }
 
     #[test]

@@ -26,9 +26,18 @@ use winit::{
 
 use gpu::Gpu;
 
+/// O que chega ao loop de eventos vindo de fora dele.
+pub enum Message {
+    /// A GPU ficou pronta. Ela vem numa Box para a mensagem não ocupar o tamanho dela inteira.
+    Ready(Box<Gpu>),
+    /// O seletor de hora mudou. No desktop não há página, e ninguém manda esta mensagem.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    SetHour(f32),
+}
+
 struct App {
-    /// Um canal para mandar a GPU ao loop de eventos quando ela ficar pronta.
-    proxy: EventLoopProxy<Gpu>,
+    /// Um canal para mandar mensagens ao loop de eventos.
+    proxy: EventLoopProxy<Message>,
     /// O aplicativo começa sem janela: o sistema avisa quando ela pode ser criada.
     gpu: Option<Gpu>,
     /// Onde o mouse está, em pixels.
@@ -37,7 +46,7 @@ struct App {
     dragging: bool,
 }
 
-impl ApplicationHandler<Gpu> for App {
+impl ApplicationHandler<Message> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.gpu.is_some() {
             return;
@@ -51,14 +60,23 @@ impl ApplicationHandler<Gpu> for App {
         platform::run_async(async move {
             let gpu = Gpu::new(Arc::new(window)).await;
             // Só falha se o aplicativo já fechou, e aí não há o que fazer.
-            let _ = proxy.send_event(gpu);
+            let _ = proxy.send_event(Message::Ready(Box::new(gpu)));
         });
     }
 
-    /// A GPU ficou pronta.
-    fn user_event(&mut self, _event_loop: &ActiveEventLoop, gpu: Gpu) {
-        gpu.request_redraw();
-        self.gpu = Some(gpu);
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, message: Message) {
+        match message {
+            Message::Ready(gpu) => {
+                gpu.request_redraw();
+                platform::connect_controls(&self.proxy);
+                self.gpu = Some(*gpu);
+            }
+            Message::SetHour(hour) => {
+                if let Some(gpu) = &mut self.gpu {
+                    gpu.set_hour(hour);
+                }
+            }
+        }
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {

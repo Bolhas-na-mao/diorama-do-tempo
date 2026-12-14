@@ -7,6 +7,7 @@ use winit::{dpi::PhysicalSize, window::Window};
 use crate::{
     camera::Camera,
     mesh::Mesh,
+    platform,
     scene::SceneUniform,
     shadow::{self, ShadowMap},
     sun::Moment,
@@ -248,11 +249,16 @@ impl Gpu {
             return;
         }
 
+        // Como set_hour pede um novo quadro, a animação continua no próximo.
+        self.set_hour(self.moment.hour + seconds * HOURS_PER_SECOND);
+    }
+
+    /// Muda a hora da cena e redesenha.
+    pub fn set_hour(&mut self, hour: f32) {
         // Depois das 24h, volta para 0h do mesmo dia.
-        self.moment.hour = (self.moment.hour + seconds * HOURS_PER_SECOND) % 24.0;
+        self.moment.hour = hour % 24.0;
         self.sun = sun_mesh(&self.device, &self.moment);
         self.update_scene();
-        // Pede o próximo quadro: é isso que mantém a animação andando.
         self.window.request_redraw();
     }
 
@@ -338,6 +344,8 @@ impl Gpu {
         self.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
         self.queue.present(frame);
+
+        platform::show_moment(&self.window, &self.moment);
     }
 }
 

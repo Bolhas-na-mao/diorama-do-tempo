@@ -18,7 +18,30 @@
         height: 100dvh;
         outline: none;
       }
+      /* Os controles flutuam sobre a cena, embaixo e no meio. */
+      .controls {
+        position: fixed;
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.8);
+        font: 14px monospace;
+      }
+      .controls input {
+        width: min(320px, 50vw);
+      }
     </style>
   </head>
-  <body></body>
+  <body>
+    <div class="controls">
+      <label for="hour">Hora</label>
+      <input id="hour" type="range" min="0" max="24" step="any" />
+      <output id="clock"></output>
+    </div>
+  </body>
 </html>
