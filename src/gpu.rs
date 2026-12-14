@@ -9,7 +9,7 @@ use crate::{
     camera::Camera,
     mesh::Mesh,
     platform,
-    scene::SceneUniform,
+    scene::{Scene, SceneUniform},
     shadow::{self, ShadowMap},
     sun::Moment,
     sun_path,
@@ -61,11 +61,12 @@ pub struct Gpu {
     /// Quando o último quadro foi desenhado.
     last_frame: Instant,
     sun_path: Mesh,
-    sun: Mesh,
     show_sun_path: bool,
     glow_pipeline: wgpu::RenderPipeline,
     glow_bind_group: wgpu::BindGroup,
     sky_pipeline: wgpu::RenderPipeline,
+    sun_pipeline: wgpu::RenderPipeline,
+    sun_bind_group: wgpu::BindGroup,
     sky_bind_group: wgpu::BindGroup,
     scene_buffer: wgpu::Buffer,
     scene_bind_group: wgpu::BindGroup,
@@ -119,7 +120,24 @@ impl Gpu {
         let format = config.format.add_srgb_suffix();
         let pipeline = create_pipeline(&device, &shader, format, "fs_main");
         let glow_pipeline = create_pipeline(&device, &shader, format, "fs_glow");
-        let sky_pipeline = create_sky_pipeline(&device, &shader, format);
+        // O céu fica atrás de tudo: passa sempre no teste de profundidade.
+        let sky_pipeline = create_bufferless_pipeline(
+            &device,
+            &shader,
+            format,
+            "sky",
+            wgpu::CompareFunction::Always,
+            None,
+        );
+        // O Sol fica escondido atrás do quintal, mas sua luz se soma ao céu.
+        let sun_pipeline = create_bufferless_pipeline(
+            &device,
+            &shader,
+            format,
+            "sun",
+            wgpu::CompareFunction::Less,
+            Some(ADD),
+        );
 
         let camera = Camera::default();
         let moment = START;
@@ -130,7 +148,6 @@ impl Gpu {
 
         let path = sun_path::build(&moment);
         let sun_path = Mesh::new(&device, &path.vertices, &path.indices);
-        let sun = sun_mesh(&device, &moment);
 
         let color_view = create_target(&device, &config, format, "cor");
         let depth_view = create_target(&device, &config, DEPTH_FORMAT, "profundidade");
@@ -167,6 +184,7 @@ impl Gpu {
         // O caminho do Sol e o céu só usam os valores da cena.
         let glow_bind_group = scene_only_bind_group(&device, &glow_pipeline, &scene_buffer);
         let sky_bind_group = scene_only_bind_group(&device, &sky_pipeline, &scene_buffer);
+        let sun_bind_group = scene_only_bind_group(&device, &sun_pipeline, &scene_buffer);
 
         Self {
             window,
@@ -184,11 +202,12 @@ impl Gpu {
             playing: false,
             last_frame: Instant::now(),
             sun_path,
-            sun,
             show_sun_path: true,
             glow_pipeline,
             glow_bind_group,
             sky_pipeline,
+            sun_pipeline,
+            sun_bind_group,
             sky_bind_group,
             scene_buffer,
             scene_bind_group,
@@ -283,7 +302,6 @@ impl Gpu {
         }
         // Depois das 24h, volta para 0h do mesmo dia.
         self.moment = moment.at_hour(moment.hour % 24.0);
-        self.sun = sun_mesh(&self.device, &self.moment);
         self.update_scene();
         self.window.request_redraw();
     }
@@ -367,8 +385,12 @@ impl Gpu {
             pass.set_pipeline(&self.glow_pipeline);
             pass.set_bind_group(0, &self.glow_bind_group, &[]);
             self.sun_path.draw(&mut pass);
-            self.sun.draw(&mut pass);
         }
+
+        // Por último, o Sol: a mistura soma a luz dele ao que já foi desenhado.
+        pass.set_pipeline(&self.sun_pipeline);
+        pass.set_bind_group(0, &self.sun_bind_group, &[]);
+        pass.draw(0..6, 0..1);
         drop(pass);
 
         // Agora sim: envia os comandos e mostra o resultado na janela.
@@ -387,19 +409,18 @@ fn scene_uniform(
     moment: &Moment,
 ) -> SceneUniform {
     let to_sun = moment.sun_direction();
-    SceneUniform::new(
-        camera.view_projection(config.width, config.height),
-        shadow::sun_view_projection(to_sun),
+    let (camera_right, camera_up) = camera.axes();
+    Scene {
+        view_projection: camera.view_projection(config.width, config.height),
+        sun_view_projection: shadow::sun_view_projection(to_sun),
+        camera_right,
+        camera_up,
         to_sun,
-        atmosphere::sunlight(to_sun),
-        atmosphere::ambient(to_sun),
-    )
-}
-
-/// Copia para a GPU a bola do Sol no momento dado.
-fn sun_mesh(device: &wgpu::Device, moment: &Moment) -> Mesh {
-    let sun = sun_path::sun(moment);
-    Mesh::new(device, &sun.vertices, &sun.indices)
+        sun_position: to_sun * sun_path::RADIUS,
+        sunlight: atmosphere::sunlight(to_sun),
+        ambient: atmosphere::ambient(to_sun),
+    }
+    .to_uniform()
 }
 
 /// Cria uma imagem do tamanho da janela, com várias amostras por pixel.
@@ -444,28 +465,44 @@ fn scene_only_bind_group(
     })
 }
 
-/// O pipeline do céu: sem vertex buffer, sem gravar profundidade, atrás de tudo.
-fn create_sky_pipeline(
+/// Soma a cor nova à que já está na tela, como a luz faz quando se junta.
+const ADD: wgpu::BlendState = wgpu::BlendState {
+    color: wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::One,
+        operation: wgpu::BlendOperation::Add,
+    },
+    alpha: wgpu::BlendComponent::REPLACE,
+};
+
+/// Um pipeline sem vertex buffer: os vértices saem do próprio shader, pelo número de cada um.
+/// Serve ao céu e ao disco do Sol, que mudam só nos shaders, na profundidade e na mistura.
+fn create_bufferless_pipeline(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
     format: wgpu::TextureFormat,
+    name: &str,
+    depth_compare: wgpu::CompareFunction,
+    blend: Option<wgpu::BlendState>,
 ) -> wgpu::RenderPipeline {
+    let vertex = format!("vs_{name}");
+    let fragment = format!("fs_{name}");
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("céu"),
+        label: Some(name),
         layout: None,
         vertex: wgpu::VertexState {
             module: shader,
-            entry_point: Some("vs_sky"),
+            entry_point: Some(&vertex),
             compilation_options: Default::default(),
             buffers: &[],
         },
         primitive: Default::default(),
-        // O pass tem depth buffer, então o pipeline precisa declará-lo. Mas o céu
-        // não grava distância: o que vier depois sempre fica na frente dele.
+        // O pass tem depth buffer, então o pipeline precisa declará-lo. Mas nenhum
+        // dos dois grava distância: o que vier depois não fica escondido por eles.
         depth_stencil: Some(wgpu::DepthStencilState {
             format: DEPTH_FORMAT,
             depth_write_enabled: Some(false),
-            depth_compare: Some(wgpu::CompareFunction::Always),
+            depth_compare: Some(depth_compare),
             stencil: Default::default(),
             bias: Default::default(),
         }),
@@ -475,9 +512,13 @@ fn create_sky_pipeline(
         },
         fragment: Some(wgpu::FragmentState {
             module: shader,
-            entry_point: Some("fs_sky"),
+            entry_point: Some(&fragment),
             compilation_options: Default::default(),
-            targets: &[Some(format.into())],
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
         }),
         multiview_mask: None,
         cache: None,

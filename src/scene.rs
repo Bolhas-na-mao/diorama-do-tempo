@@ -1,7 +1,26 @@
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 
-/// Os valores que valem para a cena inteira, na mesma ordem do shader.
+/// Os valores que valem para a cena inteira, do jeito confortável de montar no Rust.
+pub struct Scene {
+    /// Leva um ponto do mundo para a tela.
+    pub view_projection: Mat4,
+    /// Leva um ponto do mundo para o mapa de sombra.
+    pub sun_view_projection: Mat4,
+    /// Para a direita e para cima, do ponto de vista da câmera.
+    pub camera_right: Vec3,
+    pub camera_up: Vec3,
+    /// Direção da cena para o Sol, com comprimento 1.
+    pub to_sun: Vec3,
+    /// Onde o disco do Sol é desenhado, sobre o caminho.
+    pub sun_position: Vec3,
+    /// A cor da luz direta do Sol.
+    pub sunlight: Vec3,
+    /// A luz que vem do céu inteiro.
+    pub ambient: Vec3,
+}
+
+/// Os mesmos valores, no formato que a GPU lê, na mesma ordem do shader.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct SceneUniform {
@@ -9,27 +28,28 @@ pub struct SceneUniform {
     sun_view_projection: [[f32; 4]; 4],
     /// O caminho contrário da view_projection: da tela para o mundo.
     inverse_view_projection: [[f32; 4]; 4],
-    /// Os uniforms são lidos de 4 em 4 números: nestes três, o último é só preenchimento.
+    /// Os uniforms são lidos de 4 em 4 números: nos vetores, o último é só preenchimento.
+    camera_right: [f32; 4],
+    camera_up: [f32; 4],
     to_sun: [f32; 4],
+    sun_position: [f32; 4],
     sunlight: [f32; 4],
     ambient: [f32; 4],
 }
 
-impl SceneUniform {
-    pub fn new(
-        view_projection: Mat4,
-        sun_view_projection: Mat4,
-        to_sun: Vec3,
-        sunlight: Vec3,
-        ambient: Vec3,
-    ) -> Self {
-        Self {
-            view_projection: view_projection.to_cols_array_2d(),
-            sun_view_projection: sun_view_projection.to_cols_array_2d(),
-            inverse_view_projection: view_projection.inverse().to_cols_array_2d(),
-            to_sun: to_sun.extend(0.0).to_array(),
-            sunlight: sunlight.extend(0.0).to_array(),
-            ambient: ambient.extend(0.0).to_array(),
+impl Scene {
+    pub fn to_uniform(&self) -> SceneUniform {
+        let vector = |value: Vec3| value.extend(0.0).to_array();
+        SceneUniform {
+            view_projection: self.view_projection.to_cols_array_2d(),
+            sun_view_projection: self.sun_view_projection.to_cols_array_2d(),
+            inverse_view_projection: self.view_projection.inverse().to_cols_array_2d(),
+            camera_right: vector(self.camera_right),
+            camera_up: vector(self.camera_up),
+            to_sun: vector(self.to_sun),
+            sun_position: vector(self.sun_position),
+            sunlight: vector(self.sunlight),
+            ambient: vector(self.ambient),
         }
     }
 }

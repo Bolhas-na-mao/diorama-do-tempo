@@ -53,6 +53,14 @@ impl Camera {
         projection * view
     }
 
+    /// Para a direita e para cima, do ponto de vista da câmera, com comprimento 1.
+    pub fn axes(&self) -> (Vec3, Vec3) {
+        let forward = -self.direction();
+        let right = forward.cross(Vec3::Y).normalize();
+        let up = right.cross(forward);
+        (right, up)
+    }
+
     /// Direção do centro da cena até a câmera, com comprimento 1.
     fn direction(&self) -> Vec3 {
         let yaw = self.yaw.to_radians();

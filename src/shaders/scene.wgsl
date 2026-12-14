@@ -6,8 +6,13 @@ struct Scene {
     sun_view_projection: mat4x4<f32>,
     // Leva um ponto da tela de volta para o mundo.
     inverse_view_projection: mat4x4<f32>,
+    // Para a direita e para cima, do ponto de vista da câmera.
+    camera_right: vec4<f32>,
+    camera_up: vec4<f32>,
     // Direção que aponta da cena para o Sol.
     to_sun: vec4<f32>,
+    // Onde o disco do Sol é desenhado, sobre o caminho.
+    sun_position: vec4<f32>,
     // A cor da luz direta do Sol, depois de atravessar o ar.
     sunlight: vec4<f32>,
     // A luz que vem do céu inteiro e ilumina as sombras.
@@ -225,4 +230,60 @@ fn fs_sky(input: SkyOutput) -> @location(0) vec4<f32> {
 
     // Leva o brilho, que não tem limite, para o intervalo de 0 a 1 da tela, sem estourar.
     return vec4<f32>(1.0 - exp(-sky), 1.0);
+}
+
+// O disco do Sol: um quadrado sempre de frente para a câmera, pintado pelo fragment shader.
+struct SunOutput {
+    @builtin(position) position: vec4<f32>,
+    // Onde o pixel está no quadrado, de -1 a 1 nos dois eixos.
+    @location(0) corner: vec2<f32>,
+}
+
+// Meia largura do quadrado, em metros. O disco e o halo cabem dentro dele.
+const SUN_SIZE = 2.0;
+// O raio do disco, como fração do quadrado. O resto é halo.
+const SUN_DISC = 0.22;
+// Quanto o disco apaga abaixo do horizonte, como o caminho.
+const SUN_BELOW_HORIZON = 0.3;
+
+// Sem vertex buffer: seis vértices, dois triângulos, montados aqui.
+@vertex
+fn vs_sun(@builtin(vertex_index) index: u32) -> SunOutput {
+    var corners = array<vec2<f32>, 6>(
+        vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
+        vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0),
+    );
+    let corner = corners[index];
+
+    // Andar para a direita e para cima da câmera mantém o quadrado sempre de frente para ela.
+    let offset = scene.camera_right.xyz * corner.x + scene.camera_up.xyz * corner.y;
+    // Um pouco mais perto da câmera, para o disco ficar na frente do próprio caminho.
+    let toward_camera = cross(scene.camera_right.xyz, scene.camera_up.xyz);
+    let world = scene.sun_position.xyz + offset * SUN_SIZE + toward_camera * 0.5;
+
+    var output: SunOutput;
+    output.position = scene.view_projection * vec4<f32>(world, 1.0);
+    output.corner = corner;
+    return output;
+}
+
+@fragment
+fn fs_sun(input: SunOutput) -> @location(0) vec4<f32> {
+    let distance = length(input.corner);
+
+    // O disco: cheio no meio, com a borda suavizada num pedacinho.
+    let disc = 1.0 - smoothstep(SUN_DISC - 0.03, SUN_DISC, distance);
+    // O halo: um brilho que cai rápido ao se afastar e some antes da borda do quadrado.
+    let halo = 0.6 * exp(-distance * 5.0) * (1.0 - smoothstep(0.7, 1.0, distance));
+
+    // A cor da luz do Sol, mas sempre com o brilho máximo: branca ao meio-dia, laranja no fim da tarde.
+    let light = scene.sunlight.rgb;
+    let above = light / max(max(light.r, light.g), max(light.b, 0.001));
+
+    // Abaixo do horizonte, não chega luz: o disco aparece apagado, sem halo, como o caminho.
+    let below = vec3<f32>(1.0, 0.94, 0.72) * SUN_BELOW_HORIZON * disc;
+    let color = select(below, above * (disc + halo), scene.to_sun.y > 0.0);
+
+    // A mistura soma esta cor ao que já está na tela, então o alfa não é usado.
+    return vec4<f32>(color, 1.0);
 }

@@ -11,7 +11,7 @@ use crate::{
 
 /// Distância do centro da cena até o caminho do Sol. É simbólica: o Sol real está bem mais longe.
 /// As quinas do quintal ficam a 6,5 m do centro; o caminho passa com folga por fora.
-const RADIUS: f32 = 9.0;
+pub const RADIUS: f32 = 9.0;
 
 /// Em quantos pedaços a volta de um dia é dividida: 8 por hora.
 const STEPS: usize = 192;
@@ -38,13 +38,6 @@ pub fn build(moment: &Moment) -> Shape {
     for hour in 0..24 {
         add_ball(&mut shape, &moment.at_hour(hour as f32), 0.09, yellow);
     }
-    shape
-}
-
-/// O Sol no momento escolhido. Fica separado do caminho porque muda a cada quadro.
-pub fn sun(moment: &Moment) -> Shape {
-    let mut shape = Shape::default();
-    add_ball(&mut shape, moment, 0.6, rgb(0xfff0b8));
     shape
 }
 
@@ -110,7 +103,7 @@ fn add_loop(shape: &mut Shape, moment: &Moment, thickness: f32, color: [f32; 3])
     }
 }
 
-/// Uma bolinha onde o Sol está neste momento, mais apagada se ele estiver abaixo do horizonte.
+/// Uma bolinha onde o Sol está num momento, mais apagada se ele estiver abaixo do horizonte.
 fn add_ball(shape: &mut Shape, moment: &Moment, size: f32, color: [f32; 3]) {
     let center = moment.sun_direction() * RADIUS;
     shape.add_sphere(place(Vec3::splat(size), center), shade(color, center));
