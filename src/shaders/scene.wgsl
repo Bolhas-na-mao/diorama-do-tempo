@@ -110,19 +110,93 @@ fn view_direction(screen: vec2<f32>) -> vec3<f32> {
     return normalize(far.xyz / far.w - near.xyz / near.w);
 }
 
-// Cores provisórias, em valores lineares, até a física do céu chegar.
-const HORIZON = vec3<f32>(0.70, 0.88, 1.0);
-const ZENITH = vec3<f32>(0.18, 0.45, 0.95);
-const NIGHT = vec3<f32>(0.01, 0.012, 0.04);
+// O ar da Terra. Distâncias em metros.
+const PI = 3.14159265;
+const EARTH_RADIUS = 6360e3;
+const ATMOSPHERE_RADIUS = 6420e3;
+// Quanto de cada cor o ar espalha por metro, ao nível do mar: o azul bem mais que o vermelho.
+const RAYLEIGH = vec3<f32>(5.8e-6, 13.5e-6, 33.1e-6);
+// A cada 8 km de subida, o ar fica cerca de 2,7 vezes mais rarefeito.
+const RAYLEIGH_HEIGHT = 8000.0;
+// O brilho do Sol, numa escala só nossa.
+const SUN_INTENSITY = 30.0;
+// Quantos pontos se olham no caminho do olhar e, de cada um, no caminho até o Sol.
+const VIEW_STEPS = 16;
+const SUN_STEPS = 8;
+// Um pouco de luz para a noite não ser preta, até as estrelas chegarem.
+const NIGHT = vec3<f32>(0.004, 0.005, 0.012);
+
+// Distância de um ponto dentro de uma esfera, centrada no meio do planeta, até a borda dela.
+fn distance_to_edge(origin: vec3<f32>, direction: vec3<f32>, radius: f32) -> f32 {
+    // Os pontos da reta são origin + t * direction. A borda é onde a distância ao centro vale radius.
+    let b = dot(origin, direction);
+    let c = dot(origin, origin) - radius * radius;
+    return -b + sqrt(b * b - c);
+}
+
+// Se o caminho de um ponto numa direção bate no chão do planeta.
+fn hits_ground(origin: vec3<f32>, direction: vec3<f32>) -> bool {
+    let b = dot(origin, direction);
+    let c = dot(origin, origin) - EARTH_RADIUS * EARTH_RADIUS;
+    // Só bate se estiver indo em direção ao centro e passar perto o bastante dele.
+    return b < 0.0 && b * b - c > 0.0;
+}
+
+// Quanto ar há num ponto, comparado ao nível do mar.
+fn air_density(point: vec3<f32>) -> f32 {
+    return exp(-(length(point) - EARTH_RADIUS) / RAYLEIGH_HEIGHT);
+}
+
+// Quanto ar a luz do Sol atravessa até chegar a um ponto, em metros de ar ao nível do mar.
+fn air_toward_sun(point: vec3<f32>, to_sun: vec3<f32>) -> f32 {
+    let step = distance_to_edge(point, to_sun, ATMOSPHERE_RADIUS) / f32(SUN_STEPS);
+    var air = 0.0;
+    for (var i = 0; i < SUN_STEPS; i++) {
+        air += air_density(point + to_sun * (f32(i) + 0.5) * step) * step;
+    }
+    return air;
+}
+
+// A luz do Sol que o ar desvia para o olho, vinda de uma direção do céu.
+fn rayleigh(direction: vec3<f32>, to_sun: vec3<f32>) -> vec3<f32> {
+    // O olho fica 1 m acima do chão.
+    let eye = vec3<f32>(0.0, EARTH_RADIUS + 1.0, 0.0);
+    let step = distance_to_edge(eye, direction, ATMOSPHERE_RADIUS) / f32(VIEW_STEPS);
+
+    var light = vec3<f32>(0.0);
+    // Quanto ar há entre o olho e o ponto atual.
+    var air_to_eye = 0.0;
+    for (var i = 0; i < VIEW_STEPS; i++) {
+        let point = eye + direction * (f32(i) + 0.5) * step;
+        let air = air_density(point) * step;
+        air_to_eye += air;
+
+        // Se o planeta está entre este ponto e o Sol, ele está na sombra e não desvia nada.
+        if (hits_ground(point, to_sun)) {
+            continue;
+        }
+
+        // A luz perde cor no caminho: do Sol até o ponto, e do ponto até o olho.
+        let path = air_toward_sun(point, to_sun) + air_to_eye;
+        let reaches_eye = exp(-RAYLEIGH * path);
+        light += air * reaches_eye;
+    }
+
+    // O ar desvia um pouco mais para a frente e para trás do que para os lados.
+    let cos_angle = dot(direction, to_sun);
+    let phase = 3.0 / (16.0 * PI) * (1.0 + cos_angle * cos_angle);
+    return SUN_INTENSITY * phase * RAYLEIGH * light;
+}
 
 @fragment
 fn fs_sky(input: SkyOutput) -> @location(0) vec4<f32> {
-    let direction = view_direction(input.screen);
+    // O quintal flutua, sem chão em volta: abaixo do horizonte, mostra-se o próprio horizonte.
+    var direction = view_direction(input.screen);
+    direction.y = max(direction.y, 0.0);
+    direction = normalize(direction + vec3<f32>(0.0, 0.001, 0.0));
 
-    // Mais azul quanto mais alto se olha. Abaixo do horizonte, continua a cor dele.
-    let day = mix(HORIZON, ZENITH, sqrt(max(direction.y, 0.0)));
+    let sky = rayleigh(direction, scene.to_sun.xyz) + NIGHT;
 
-    // O céu escurece do pôr do Sol até o Sol estar uns 6 graus abaixo do horizonte.
-    let light = smoothstep(-0.1, 0.05, scene.to_sun.y);
-    return vec4<f32>(mix(NIGHT, day, light), 1.0);
+    // Leva o brilho, que não tem limite, para o intervalo de 0 a 1 da tela, sem estourar.
+    return vec4<f32>(1.0 - exp(-sky), 1.0);
 }
