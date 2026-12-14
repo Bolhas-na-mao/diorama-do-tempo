@@ -6,7 +6,8 @@ struct Scene {
     sun_view_projection: mat4x4<f32>,
     // Leva um ponto da tela de volta para o mundo.
     inverse_view_projection: mat4x4<f32>,
-    // Para a direita e para cima, do ponto de vista da câmera.
+    // Onde a câmera está, e para a direita e para cima do ponto de vista dela.
+    camera_position: vec4<f32>,
     camera_right: vec4<f32>,
     camera_up: vec4<f32>,
     // Direção que aponta da cena para o Sol.
@@ -17,6 +18,8 @@ struct Scene {
     sunlight: vec4<f32>,
     // A luz que vem do céu inteiro e ilumina as sombras.
     ambient: vec4<f32>,
+    // x: quanto o céu girou; y: a latitude. Em radianos.
+    sky: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> scene: Scene;
@@ -137,8 +140,8 @@ const SUN_INTENSITY = 30.0;
 // Quantos pontos se olham no caminho do olhar e, de cada um, no caminho até o Sol.
 const VIEW_STEPS = 16;
 const SUN_STEPS = 8;
-// Um pouco de luz para a noite não ser preta, até as estrelas chegarem.
-const NIGHT = vec3<f32>(0.004, 0.005, 0.012);
+// Um fio de luz na noite: quase o preto do espaço.
+const NIGHT = vec3<f32>(0.0008, 0.001, 0.003);
 // O olhar mais baixo, uns 6 graus acima do horizonte. Rente ao chão, o caminho pelo ar é
 // tão longo que o modelo, com um desvio só por raio de luz, escurece e esverdeia demais.
 const LOWEST_VIEW = 0.1;
@@ -286,4 +289,74 @@ fn fs_sun(input: SunOutput) -> @location(0) vec4<f32> {
 
     // A mistura soma esta cor ao que já está na tela, então o alfa não é usado.
     return vec4<f32>(color, 1.0);
+}
+
+// As estrelas: um quadradinho para cada uma, como o Sol, mas muito menores.
+struct StarOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) corner: vec2<f32>,
+    // A cor e o brilho da estrela, já prontos.
+    @location(1) light: vec3<f32>,
+}
+
+// Longe o bastante para não haver diferença de ponto de vista, e antes do fim da visão (100 m).
+const STAR_DISTANCE = 80.0;
+// Meia largura do quadradinho de uma estrela de magnitude 0, em metros, a 80 m de distância.
+const STAR_SIZE = 0.32;
+
+// A cor aproximada pelo índice B-V: azulada, branca ou alaranjada.
+fn star_color(color_index: f32) -> vec3<f32> {
+    let blue = vec3<f32>(0.70, 0.80, 1.00);
+    let white = vec3<f32>(1.00, 0.98, 0.95);
+    let orange = vec3<f32>(1.00, 0.75, 0.50);
+    let cool = smoothstep(-0.3, 0.4, color_index);
+    let warm = smoothstep(0.4, 1.6, color_index);
+    return mix(mix(blue, white, cool), orange, warm);
+}
+
+// Roda seis vezes para cada estrela: o instancing repete o quadrado, uma estrela por vez.
+@vertex
+fn vs_star(@builtin(vertex_index) index: u32, @location(0) star: vec4<f32>) -> StarOutput {
+    var corners = array<vec2<f32>, 6>(
+        vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
+        vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0),
+    );
+    let corner = corners[index];
+
+    // A mesma conta da direção do Sol: o ângulo horário é o giro do céu menos a ascensão reta.
+    let hour_angle = scene.sky.x - radians(star.x);
+    let declination = radians(star.y);
+    let latitude = scene.sky.y;
+    let direction = vec3<f32>(
+        -cos(declination) * sin(hour_angle),
+        sin(latitude) * sin(declination) + cos(latitude) * cos(declination) * cos(hour_angle),
+        sin(latitude) * cos(declination) * cos(hour_angle) - cos(latitude) * sin(declination),
+    );
+
+    // A magnitude já é a escala do olho, que sente o brilho em proporção, e não em quantidade:
+    // basta diminuir o brilho em linha reta conforme ela cresce.
+    let magnitude = star.z;
+    let brightness = clamp(1.25 - 0.22 * magnitude, 0.15, 1.5);
+    let size = STAR_SIZE * clamp(1.3 - 0.15 * magnitude, 0.55, 1.6);
+
+    // Abaixo do horizonte, apagadas como o caminho. De dia, somem: o céu claro as esconde.
+    let below = select(0.3, 1.0, direction.y > 0.0);
+    let night = 1.0 - smoothstep(-0.18, -0.03, scene.to_sun.y);
+
+    // Em volta da câmera, e não do quintal: assim parecem estar no infinito, como as de verdade.
+    let center = scene.camera_position.xyz + direction * STAR_DISTANCE;
+    let offset = scene.camera_right.xyz * corner.x + scene.camera_up.xyz * corner.y;
+
+    var output: StarOutput;
+    output.position = scene.view_projection * vec4<f32>(center + offset * size, 1.0);
+    output.corner = corner;
+    output.light = star_color(star.w) * brightness * below * night;
+    return output;
+}
+
+@fragment
+fn fs_star(input: StarOutput) -> @location(0) vec4<f32> {
+    // Um ponto que se apaga do centro para fora, sem borda dura.
+    let glow = exp(-dot(input.corner, input.corner) * 4.0);
+    return vec4<f32>(input.light * glow, 1.0);
 }

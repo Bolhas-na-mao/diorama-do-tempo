@@ -11,6 +11,8 @@ use crate::{
     platform,
     scene::{Scene, SceneUniform},
     shadow::{self, ShadowMap},
+    star::Star,
+    stars::STARS,
     sun::Moment,
     sun_path,
     vertex::Vertex,
@@ -67,6 +69,9 @@ pub struct Gpu {
     sky_pipeline: wgpu::RenderPipeline,
     sun_pipeline: wgpu::RenderPipeline,
     sun_bind_group: wgpu::BindGroup,
+    star_pipeline: wgpu::RenderPipeline,
+    star_bind_group: wgpu::BindGroup,
+    star_buffer: wgpu::Buffer,
     sky_bind_group: wgpu::BindGroup,
     scene_buffer: wgpu::Buffer,
     scene_bind_group: wgpu::BindGroup,
@@ -121,20 +126,32 @@ impl Gpu {
         let pipeline = create_pipeline(&device, &shader, format, "fs_main");
         let glow_pipeline = create_pipeline(&device, &shader, format, "fs_glow");
         // O céu fica atrás de tudo: passa sempre no teste de profundidade.
-        let sky_pipeline = create_bufferless_pipeline(
+        let sky_pipeline = create_sky_layer_pipeline(
             &device,
             &shader,
             format,
             "sky",
+            &[],
             wgpu::CompareFunction::Always,
             None,
         );
+        // As estrelas ficam no fundo, logo depois do céu, e a luz delas se soma a ele.
+        let star_pipeline = create_sky_layer_pipeline(
+            &device,
+            &shader,
+            format,
+            "star",
+            &[Some(Star::LAYOUT)],
+            wgpu::CompareFunction::Always,
+            Some(ADD),
+        );
         // O Sol fica escondido atrás do quintal, mas sua luz se soma ao céu.
-        let sun_pipeline = create_bufferless_pipeline(
+        let sun_pipeline = create_sky_layer_pipeline(
             &device,
             &shader,
             format,
             "sun",
+            &[],
             wgpu::CompareFunction::Less,
             Some(ADD),
         );
@@ -185,6 +202,14 @@ impl Gpu {
         let glow_bind_group = scene_only_bind_group(&device, &glow_pipeline, &scene_buffer);
         let sky_bind_group = scene_only_bind_group(&device, &sky_pipeline, &scene_buffer);
         let sun_bind_group = scene_only_bind_group(&device, &sun_pipeline, &scene_buffer);
+        let star_bind_group = scene_only_bind_group(&device, &star_pipeline, &scene_buffer);
+
+        // As estrelas vão uma vez para a GPU e nunca mudam: é o céu que gira.
+        let star_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("estrelas"),
+            contents: bytemuck::cast_slice(&STARS),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
 
         Self {
             window,
@@ -208,6 +233,9 @@ impl Gpu {
             sky_pipeline,
             sun_pipeline,
             sun_bind_group,
+            star_pipeline,
+            star_bind_group,
+            star_buffer,
             sky_bind_group,
             scene_buffer,
             scene_bind_group,
@@ -376,6 +404,12 @@ impl Gpu {
         pass.set_bind_group(0, &self.sky_bind_group, &[]);
         pass.draw(0..3, 0..1);
 
+        // Depois as estrelas: o mesmo quadrado de 6 vértices, uma vez para cada estrela.
+        pass.set_pipeline(&self.star_pipeline);
+        pass.set_bind_group(0, &self.star_bind_group, &[]);
+        pass.set_vertex_buffer(0, self.star_buffer.slice(..));
+        pass.draw(0..6, 0..STARS.len() as u32);
+
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.scene_bind_group, &[]);
         for mesh in &self.meshes {
@@ -412,6 +446,7 @@ fn scene_uniform(
     let (camera_right, camera_up) = camera.axes();
     Scene {
         view_projection: camera.view_projection(config.width, config.height),
+        camera_position: camera.eye(config.width, config.height),
         sun_view_projection: shadow::sun_view_projection(to_sun),
         camera_right,
         camera_up,
@@ -419,6 +454,8 @@ fn scene_uniform(
         sun_position: to_sun * sun_path::RADIUS,
         sunlight: atmosphere::sunlight(to_sun),
         ambient: atmosphere::ambient(to_sun),
+        sidereal_angle: moment.sidereal_angle(),
+        latitude: moment.latitude.to_radians(),
     }
     .to_uniform()
 }
@@ -475,13 +512,15 @@ const ADD: wgpu::BlendState = wgpu::BlendState {
     alpha: wgpu::BlendComponent::REPLACE,
 };
 
-/// Um pipeline sem vertex buffer: os vértices saem do próprio shader, pelo número de cada um.
-/// Serve ao céu e ao disco do Sol, que mudam só nos shaders, na profundidade e na mistura.
-fn create_bufferless_pipeline(
+/// Um pipeline para as camadas do céu: o fundo, as estrelas e o disco do Sol.
+/// Os cantos saem do próprio shader, pelo número de cada vértice; o buffer, se houver,
+/// traz um item por instância. Elas mudam nos shaders, na profundidade e na mistura.
+fn create_sky_layer_pipeline(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
     format: wgpu::TextureFormat,
     name: &str,
+    buffers: &[Option<wgpu::VertexBufferLayout>],
     depth_compare: wgpu::CompareFunction,
     blend: Option<wgpu::BlendState>,
 ) -> wgpu::RenderPipeline {
@@ -494,7 +533,7 @@ fn create_bufferless_pipeline(
             module: shader,
             entry_point: Some(&vertex),
             compilation_options: Default::default(),
-            buffers: &[],
+            buffers,
         },
         primitive: Default::default(),
         // O pass tem depth buffer, então o pipeline precisa declará-lo. Mas nenhum

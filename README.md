@@ -27,3 +27,11 @@ Depois, para abrir em `http://localhost:8080`:
 ```bash
 trunk serve
 ```
+
+## Dados
+
+As estrelas vêm do [Yale Bright Star Catalog](http://tdc-www.harvard.edu/catalogs/bsc5.html), 5ª edição (Hoffleit e Warren, 1991), de domínio público. `src/stars.rs` é gerado por `tools/stars.py` com as estrelas até a magnitude 4,5. Para gerar de novo, baixe e descompacte `ybsc5.gz` e rode:
+
+```bash
+python3 tools/stars.py caminho/para/ybsc5 > src/stars.rs
+```

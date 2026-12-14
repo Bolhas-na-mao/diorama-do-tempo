@@ -37,14 +37,17 @@ impl Camera {
         self.distance = (self.distance * factor).clamp(10.0, 45.0);
     }
 
+    /// Onde a câmera está, no mundo.
+    pub fn eye(&self, width: u32, height: u32) -> Vec3 {
+        // Numa janela estreita, a câmera se afasta para a cena caber na largura.
+        let aspect = width as f32 / height as f32;
+        TARGET + self.direction() * self.distance / aspect.min(1.0)
+    }
+
     /// Matriz que leva um ponto do mundo para a tela.
     pub fn view_projection(&self, width: u32, height: u32) -> Mat4 {
         let aspect = width as f32 / height as f32;
-
-        // Numa janela estreita, a câmera se afasta para a cena caber na largura.
-        let distance = self.distance / aspect.min(1.0);
-
-        let view = look_at_mat4(TARGET + self.direction() * distance, TARGET, Vec3::Y);
+        let view = look_at_mat4(self.eye(width, height), TARGET, Vec3::Y);
 
         // A perspectiva. O wgpu usa a convenção de profundidade do DirectX: de 0 a 1.
         let projection = perspective(45_f32.to_radians(), aspect, 0.1, 100.0);

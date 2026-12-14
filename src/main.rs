@@ -12,6 +12,8 @@ mod round;
 mod scene;
 mod shadow;
 mod shape;
+mod star;
+mod stars;
 mod sun;
 mod sun_path;
 mod text;
