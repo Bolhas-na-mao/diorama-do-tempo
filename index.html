@@ -4,86 +4,249 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Diorama do Tempo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap"
+    />
     <!-- O Trunk compila o projeto Rust e põe o resultado aqui. -->
     <link data-trunk rel="rust" />
     <style>
+      :root {
+        --bench: #2b2430;
+        --line: #5a4e63;
+        --text: #faf8f5;
+        --muted: #c2b6c9;
+        --pink: #f1a7fe;
+        --ink: #231c29;
+        --sans: "DM Sans", system-ui, sans-serif;
+        --mono: "DM Mono", ui-monospace, monospace;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
       body {
+        height: 100%;
         margin: 0;
-        background: #c4efff;
+      }
+      /* A cena ocupa o que sobrar; a bancada fica embaixo, do tamanho do conteúdo. */
+      body {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto;
         overflow: hidden;
+        background: var(--bench);
+        color: var(--text);
+        font: 14px/1.4 var(--sans);
       }
-      canvas {
+
+      /* A cena */
+      .stage {
+        position: relative;
+        min-height: 0;
+        background: #c4efff;
+        color: var(--ink);
+      }
+      #scene {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
         display: block;
-        width: 100vw;
-        height: 100dvh;
         outline: none;
+        /* O dedo gira a cena em vez de rolar a página. */
+        touch-action: none;
+        cursor: grab;
       }
-      /* Os controles flutuam sobre a cena, embaixo e no meio. */
-      .controls {
-        position: fixed;
-        bottom: 24px;
-        left: 50%;
-        transform: translateX(-50%);
-        /* Três colunas: nome, seletor e valor. */
-        display: grid;
-        grid-template-columns: auto 1fr 7ch;
+      #scene:active {
+        cursor: grabbing;
+      }
+      h1 {
+        position: absolute;
+        top: 16px;
+        left: 20px;
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        pointer-events: none;
+      }
+      .toggle {
+        position: absolute;
+        top: 14px;
+        right: 20px;
+        display: flex;
+        gap: 8px;
         align-items: center;
-        gap: 8px 12px;
-        padding: 10px 16px;
-        border-radius: 12px;
-        background: rgba(255, 255, 255, 0.8);
-        font: 14px monospace;
+        min-height: 32px;
+        cursor: pointer;
       }
-      /* Os dados sobre o momento, no canto de cima. */
-      .data {
-        position: fixed;
-        top: 24px;
-        left: 24px;
+      .toggle input {
+        accent-color: var(--pink);
+        width: 16px;
+        height: 16px;
+        margin: 0;
+      }
+
+      /* A bancada: quatro instrumentos lado a lado. */
+      .bench {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) 220px;
+        gap: 28px;
+        padding: 14px 20px 16px;
+      }
+      .tool {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 28px;
+      }
+      h2 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--muted);
+      }
+      /* Números em fonte mono, todos com a mesma largura: o texto não pula. */
+      .val,
+      dd {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      input[type="range"] {
+        accent-color: var(--pink);
+        width: 100%;
+        margin: 0;
+      }
+      button {
+        align-self: flex-start;
+        min-width: 92px;
+        min-height: 30px;
+        padding: 3px 14px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--pink);
+        color: var(--ink);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      dl {
         margin: 0;
         display: grid;
-        grid-template-columns: auto auto;
-        gap: 4px 12px;
-        padding: 10px 16px;
-        border-radius: 12px;
-        background: rgba(255, 255, 255, 0.8);
-        font: 14px monospace;
+        grid-template-columns: 1fr auto;
+        gap: 5px 10px;
       }
-      .data dd {
+      dt {
+        color: var(--muted);
+      }
+      dd {
         margin: 0;
+        text-align: right;
       }
-      .controls input {
-        width: min(320px, 50vw);
+      .axis {
+        display: grid;
+        gap: 4px;
+        padding-top: 8px;
+        border-top: 1px solid var(--line);
+      }
+      :focus-visible {
+        outline: 2px solid var(--pink);
+        outline-offset: 3px;
+        border-radius: 4px;
+      }
+
+      /* No celular: a cena em cima, e a bancada em duas colunas, com rolagem. */
+      @media (max-width: 760px) {
+        body {
+          grid-template-rows: 44% minmax(0, 1fr);
+        }
+        .bench {
+          overflow-y: auto;
+          /* As linhas ficam do tamanho do conteúdo, juntas no alto. */
+          align-content: start;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          gap: 18px 20px;
+          padding: 14px 16px;
+        }
+        .now {
+          grid-column: 1 / -1;
+        }
+        h1 {
+          left: 16px;
+        }
+        .toggle {
+          right: 16px;
+        }
       }
     </style>
   </head>
   <body>
-    <dl class="data">
-      <dt>Altura do Sol</dt>
-      <dd id="altitude"></dd>
-      <dt>Direção</dt>
-      <dd id="direction"></dd>
-      <dt>Nascer</dt>
-      <dd id="sunrise"></dd>
-      <dt>Pôr</dt>
-      <dd id="sunset"></dd>
-    </dl>
-
-    <div class="controls">
-      <label for="day">Dia</label>
-      <input id="day" type="range" min="1" max="365" step="1" />
-      <output id="date"></output>
-
-      <label for="hour">Hora</label>
-      <input id="hour" type="range" min="0" max="24" step="any" />
-      <output id="clock"></output>
-
-      <label for="latitude">Latitude</label>
-      <input id="latitude" type="range" min="-90" max="90" step="any" />
-      <output id="latitude-text"></output>
-
-      <label for="tilt">Inclinação</label>
-      <input id="tilt" type="range" min="0" max="90" step="any" />
-      <output id="tilt-text"></output>
+    <div class="stage">
+      <canvas id="scene" aria-label="Quintal em 3D. Arraste para girar."></canvas>
+      <h1>Diorama do Tempo</h1>
+      <label class="toggle" for="sun-path">
+        <input type="checkbox" id="sun-path" checked />
+        Caminho do Sol
+      </label>
     </div>
+
+    <main class="bench">
+      <section class="tool">
+        <div class="row">
+          <h2><label for="hour">Hora solar</label></h2>
+          <output class="val" id="clock"></output>
+        </div>
+        <input id="hour" type="range" min="0" max="24" step="any" />
+      </section>
+
+      <section class="tool">
+        <div class="row">
+          <h2><label for="day">Dia do ano</label></h2>
+          <output class="val" id="date"></output>
+        </div>
+        <input id="day" type="range" min="1" max="365" step="1" />
+        <button id="play">Animar</button>
+      </section>
+
+      <section class="tool">
+        <div class="row">
+          <h2><label for="latitude">Latitude</label></h2>
+          <output class="val" id="latitude-text"></output>
+        </div>
+        <input id="latitude" type="range" min="-90" max="90" step="any" />
+      </section>
+
+      <section class="tool now">
+        <div class="row"><h2>Agora no quintal</h2></div>
+        <dl>
+          <dt>Altura do Sol</dt>
+          <dd id="altitude"></dd>
+          <dt>Direção</dt>
+          <dd id="direction"></dd>
+          <dt>Nasce</dt>
+          <dd id="sunrise"></dd>
+          <dt>Se põe</dt>
+          <dd id="sunset"></dd>
+        </dl>
+        <div class="axis">
+          <div class="row">
+            <label for="tilt">Eixo do planeta</label>
+            <output class="val" id="tilt-text"></output>
+          </div>
+          <input id="tilt" type="range" min="0" max="90" step="any" />
+        </div>
+      </section>
+    </main>
   </body>
 </html>

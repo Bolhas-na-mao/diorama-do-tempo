@@ -19,7 +19,7 @@ use std::sync::Arc;
 use winit::{
     application::ApplicationHandler,
     dpi::PhysicalPosition,
-    event::{ElementState, KeyEvent, MouseButton, WindowEvent},
+    event::{ElementState, KeyEvent, MouseButton, Touch, TouchPhase, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy},
     keyboard::{KeyCode, PhysicalKey},
     window::WindowId,
@@ -29,12 +29,17 @@ use gpu::Gpu;
 use sun::Moment;
 
 /// O que chega ao loop de eventos vindo de fora dele.
+/// No desktop não há página, e só a primeira mensagem é usada.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 pub enum Message {
     /// A GPU ficou pronta. Ela vem numa Box para a mensagem não ocupar o tamanho dela inteira.
     Ready(Box<Gpu>),
-    /// Um seletor mudou. No desktop não há página, e ninguém manda esta mensagem.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    /// Um seletor mudou.
     SetMoment(Moment),
+    /// O botão de animar foi apertado.
+    ToggleTime,
+    /// A opção do caminho do Sol mudou.
+    ToggleSunPath,
 }
 
 struct App {
@@ -46,6 +51,8 @@ struct App {
     cursor: PhysicalPosition<f64>,
     /// Se o botão esquerdo está apertado.
     dragging: bool,
+    /// O dedo que está girando a câmera, se houver: qual é e onde está.
+    finger: Option<(u64, PhysicalPosition<f64>)>,
 }
 
 impl ApplicationHandler<Message> for App {
@@ -76,6 +83,16 @@ impl ApplicationHandler<Message> for App {
             Message::SetMoment(moment) => {
                 if let Some(gpu) = &mut self.gpu {
                     gpu.set_moment(moment);
+                }
+            }
+            Message::ToggleTime => {
+                if let Some(gpu) = &mut self.gpu {
+                    gpu.toggle_time();
+                }
+            }
+            Message::ToggleSunPath => {
+                if let Some(gpu) = &mut self.gpu {
+                    gpu.toggle_sun_path();
                 }
             }
         }
@@ -120,6 +137,23 @@ impl ApplicationHandler<Message> for App {
                 }
                 self.cursor = position;
             }
+            // Um dedo na tela gira a câmera como o mouse. Os outros dedos são ignorados.
+            WindowEvent::Touch(Touch {
+                id,
+                phase,
+                location,
+                ..
+            }) => match (phase, self.finger) {
+                (TouchPhase::Started, None) => self.finger = Some((id, location)),
+                (TouchPhase::Moved, Some((finger, last))) if finger == id => {
+                    gpu.drag(location.x - last.x, location.y - last.y);
+                    self.finger = Some((id, location));
+                }
+                (TouchPhase::Ended | TouchPhase::Cancelled, Some((finger, _))) if finger == id => {
+                    self.finger = None;
+                }
+                _ => {}
+            },
             _ => {}
         }
     }
@@ -136,6 +170,7 @@ fn main() {
         gpu: None,
         cursor: PhysicalPosition::default(),
         dragging: false,
+        finger: None,
     };
     platform::run_app(event_loop, app);
 }

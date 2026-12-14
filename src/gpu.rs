@@ -351,7 +351,7 @@ impl Gpu {
         self.window.pre_present_notify();
         self.queue.present(frame);
 
-        platform::show_moment(&self.window, &self.moment);
+        platform::show_state(&self.window, &self.moment, self.playing, self.show_sun_path);
     }
 }
 

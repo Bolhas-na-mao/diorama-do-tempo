@@ -44,7 +44,7 @@ mod desktop {
     pub fn connect_controls(_proxy: &EventLoopProxy<Message>) {}
 
     /// Sem página, os textos aparecem no título da janela.
-    pub fn show_moment(window: &Window, moment: &Moment) {
+    pub fn show_state(window: &Window, moment: &Moment, _playing: bool, _sun_path: bool) {
         let texts = text::describe(moment).map(|(_, text)| text);
         window.set_title(&format!("Diorama do Tempo · {}", texts.join(" · ")));
     }
@@ -53,7 +53,7 @@ mod desktop {
 #[cfg(target_arch = "wasm32")]
 mod web {
     use wasm_bindgen::{JsCast, closure::Closure};
-    use web_sys::{Element, HtmlInputElement};
+    use web_sys::{Element, HtmlCanvasElement, HtmlInputElement};
     use winit::{
         event_loop::{EventLoop, EventLoopProxy},
         platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys},
@@ -67,9 +67,9 @@ mod web {
         console_error_panic_hook::set_once();
     }
 
-    /// A "janela" é um canvas, acrescentado ao fim da página.
+    /// A "janela" é o canvas que já está na página.
     pub fn window_attributes() -> WindowAttributes {
-        super::base_attributes().with_append(true)
+        super::base_attributes().with_canvas(Some(element::<HtmlCanvasElement>("scene")))
     }
 
     /// Entrega a tarefa ao navegador, que a executa aos poucos.
@@ -94,20 +94,27 @@ mod web {
     /// Os ids dos seletores na página, um para cada campo do momento.
     const SLIDERS: [&str; 4] = ["day", "hour", "latitude", "tilt"];
 
-    /// Faz os seletores da página mandarem mensagens ao loop de eventos.
+    /// Faz os controles da página mandarem mensagens ao loop de eventos.
     pub fn connect_controls(proxy: &EventLoopProxy<Message>) {
-        let proxy = proxy.clone();
         // Qualquer seletor que mude manda o momento inteiro, lido da página.
-        let on_input = Closure::<dyn FnMut()>::new(move || {
-            let _ = proxy.send_event(Message::SetMoment(read_moment()));
-        });
         for id in SLIDERS {
-            element::<HtmlInputElement>(id)
-                .add_event_listener_with_callback("input", on_input.as_ref().unchecked_ref())
-                .expect("não foi possível ouvir um seletor");
+            listen(id, "input", proxy, || Message::SetMoment(read_moment()));
         }
+        listen("play", "click", proxy, || Message::ToggleTime);
+        listen("sun-path", "change", proxy, || Message::ToggleSunPath);
+    }
+
+    /// Faz um elemento mandar uma mensagem sempre que o evento acontecer.
+    fn listen(id: &str, event: &str, proxy: &EventLoopProxy<Message>, message: fn() -> Message) {
+        let proxy = proxy.clone();
+        let closure = Closure::<dyn FnMut()>::new(move || {
+            let _ = proxy.send_event(message());
+        });
+        element::<Element>(id)
+            .add_event_listener_with_callback(event, closure.as_ref().unchecked_ref())
+            .expect("não foi possível ouvir um elemento da página");
         // O navegador vai chamar a função para sempre: ela não pode ser apagada no fim daqui.
-        on_input.forget();
+        closure.forget();
     }
 
     /// Monta o momento com os valores dos seletores.
@@ -121,8 +128,8 @@ mod web {
         }
     }
 
-    /// Mostra o momento atual nos seletores e nos textos ao lado deles.
-    pub fn show_moment(_window: &Window, moment: &Moment) {
+    /// Mostra o estado atual nos seletores, nos textos e nos botões.
+    pub fn show_state(_window: &Window, moment: &Moment, playing: bool, sun_path: bool) {
         let values = [moment.day, moment.hour, moment.latitude, moment.tilt];
         for (id, value) in SLIDERS.iter().zip(values) {
             element::<HtmlInputElement>(id).set_value_as_number(value.into());
@@ -131,5 +138,9 @@ mod web {
         for (id, text) in text::describe(moment) {
             element::<Element>(id).set_text_content(Some(&text));
         }
+
+        let play = if playing { "Pausar" } else { "Animar" };
+        element::<Element>("play").set_text_content(Some(play));
+        element::<HtmlInputElement>("sun-path").set_checked(sun_path);
     }
 }
