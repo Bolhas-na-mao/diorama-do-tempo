@@ -11,8 +11,8 @@ Imagine uma vara de 1 metro fincada em pé no chão. A vara, a sombra e o raio d
 <line x1="40" y1="180" x2="530" y2="180" stroke="var(--figure-muted)"/>
 <line x1="257" y1="180" x2="400" y2="180" stroke="var(--figure-line)" stroke-width="6" stroke-linecap="round"/>
 <line x1="400" y1="180" x2="400" y2="80" stroke="var(--bolhas-land)" stroke-width="5" stroke-linecap="round"/>
-<line x1="257" y1="180" x2="500" y2="10" stroke="var(--bolhas-sun)" stroke-width="2"/>
-<circle cx="508" cy="8" r="14" fill="var(--bolhas-sun)"/>
+<line x1="257" y1="180" x2="466" y2="34" stroke="var(--bolhas-sun)" stroke-width="2"/>
+<circle cx="478" cy="26" r="14" fill="var(--bolhas-sun)"/>
 <path d="M297 180 A40 40 0 0 0 289.8 157.1" fill="none" stroke="var(--bolhas-pink)" stroke-width="1.5"/>
 <text x="306" y="168">altura do Sol</text>
 <text x="414" y="135">1 m</text>
