@@ -1,12 +1,12 @@
 # As estações
 
-<p class="lead">A Terra gira inclinada. Por isso, durante metade do ano o hemisfério norte recebe mais luz do Sol, e durante a outra metade, o hemisfério sul.</p>
+<p class="lead">As estações do ano acontecem porque o eixo de rotação da Terra é inclinado. Por causa dessa inclinação, cada hemisfério passa metade do ano mais voltado para o Sol e a outra metade mais afastado dele.</p>
 
 ## O eixo inclinado
 
-A Terra gira em torno de uma linha imaginária que passa pelos dois polos. Essa linha é o **eixo**. Ele não fica em pé em relação ao caminho da Terra em volta do Sol. Ele tomba 23,4°.
+A Terra gira em torno de um eixo imaginário que passa pelos polos Norte e Sul. Esse **eixo** não é perpendicular ao plano da órbita, que é o caminho da Terra em volta do Sol: ele é inclinado cerca de 23,4° em relação a essa perpendicular.
 
-O eixo também não muda de direção ao longo do ano. Ele aponta sempre para o mesmo ponto do céu, perto da Estrela Polar. Enquanto a Terra dá a volta no Sol, o polo norte fica voltado para o Sol em junho e para longe dele em dezembro.
+Além disso, o eixo mantém sempre a mesma direção no espaço, apontando para perto da Estrela Polar. Por isso, conforme a Terra se desloca ao longo da órbita, muda o hemisfério que fica voltado para o Sol: em junho é o hemisfério norte, e em dezembro, o hemisfério sul.
 
 <figure>
 <svg viewBox="0 0 560 230" role="img" aria-label="O Sol no centro e a Terra em dois lados da órbita, com o eixo inclinado sempre para o mesmo lado. Em junho, à esquerda, o norte fica voltado para o Sol. Em dezembro, à direita, é o sul.">
@@ -34,22 +34,24 @@ O eixo também não muda de direção ao longo do ano. Ele aponta sempre para o 
 <text x="490" y="180" text-anchor="middle">inverno no norte</text>
 <text x="490" y="198" text-anchor="middle">verão no sul</text>
 </svg>
-<figcaption>O eixo, em rosa, aponta sempre para o mesmo lado. Muda a posição da Terra em volta do Sol.</figcaption>
+<figcaption>O eixo (em rosa) mantém a mesma inclinação durante todo o ano; o que muda é a posição da Terra em relação ao Sol.</figcaption>
 </figure>
 
-No hemisfério voltado para o Sol, a luz chega mais de frente e dura mais horas por dia. Lá é verão. No outro hemisfério, a luz chega inclinada e dura menos. Lá é inverno.
+No hemisfério voltado para o Sol, os raios de luz chegam mais diretamente ao chão e os dias são mais longos, o que caracteriza o verão. No hemisfério oposto, a luz chega mais inclinada e os dias são mais curtos, o que caracteriza o inverno.
 
-## Não é a distância
+## As estações não vêm da distância
 
-Muita gente imagina que o verão acontece quando a Terra está mais perto do Sol. Não é assim. A distância muda pouco ao longo do ano, cerca de 3%. E a Terra passa mais perto do Sol no começo de janeiro, quando o hemisfério norte está em pleno inverno.
+É comum pensar que o verão acontece quando a Terra está mais perto do Sol, mas não é isso que acontece. A órbita da Terra é quase circular, e a distância até o Sol varia apenas cerca de 3% ao longo do ano. Na verdade, a Terra fica mais perto do Sol no início de janeiro, quando é inverno no hemisfério norte.
 
-Se a distância decidisse, o planeta inteiro teria verão ao mesmo tempo. Quem decide é o ângulo da luz e a duração do dia.
+Se as estações dependessem da distância, os dois hemisférios teriam verão ao mesmo tempo. O que realmente determina as estações é o ângulo com que a luz do Sol chega a cada lugar e a duração do dia.
 
 ## A declinação ao longo do ano
 
-A **declinação** (*δ*) é a latitude onde o Sol está a pino. Ela muda ao longo do ano porque a Terra muda de posição em volta do Sol. A conta usa a inclinação do eixo (*ε*, que na Terra vale 23,4°) e a posição da Terra na órbita (*λ*), contada a partir de 20 de março:
+Como vimos em [Onde está o Sol](onde-esta-o-sol.md), a **declinação** (*δ*) é a latitude onde o Sol fica a pino ao meio-dia. Ela varia ao longo do ano conforme a posição da Terra na órbita e pode ser calculada pela fórmula:
 
 \\[ \sin\delta = \sin\varepsilon \\, \sin\lambda \\]
+
+Nessa fórmula, *ε* é a inclinação do eixo, que na Terra vale 23,4°, e *λ* é a posição da Terra na órbita, medida em graus a partir do equinócio de março.
 
 | Data aproximada | Momento | Declinação |
 | --- | --- | --- |
@@ -58,22 +60,24 @@ A **declinação** (*δ*) é a latitude onde o Sol está a pino. Ela muda ao lon
 | 22 de setembro | equinócio | 0° |
 | 21 de dezembro | solstício | 23,4° S |
 
-No **equinócio**, o Sol está a pino sobre o equador, e o dia e a noite duram quase o mesmo em todo o planeta. No **solstício**, o Sol chega ao ponto mais ao norte ou mais ao sul do ano.
+Nos **equinócios**, o Sol fica a pino sobre a linha do equador, e o dia e a noite têm aproximadamente a mesma duração em todo o planeta. Nos **solstícios**, o Sol atinge a sua posição mais ao norte, em junho, ou mais ao sul, em dezembro.
 
-A órbita não é um círculo perfeito, e a Terra anda um pouco mais rápido quando está mais perto do Sol. O Diorama leva isso em conta no cálculo de *λ*, e por isso as datas dos equinócios e dos solstícios saem certas.
+Como a órbita da Terra não é um círculo perfeito, a velocidade da Terra também varia: ela se move um pouco mais rápido quando está mais perto do Sol. O Diorama considera essa variação no cálculo de *λ*, e por isso as datas dos equinócios e dos solstícios coincidem com as reais.
 
 ## Trópicos e círculos polares
 
-Os **trópicos** ficam a 23,4° do equador. O de Câncer fica ao norte, e o de Capricórnio, ao sul. Eles marcam o limite até onde o Sol pode ficar a pino. O Trópico de Capricórnio passa pela cidade de São Paulo.
+A inclinação do eixo também define algumas linhas importantes do mapa da Terra.
 
-Os **círculos polares** ficam a 66,6° do equador, o que dá 90° − 23,4°. Além deles, existe pelo menos um dia no ano em que o Sol não se põe e outro em que ele não nasce. São o sol da meia-noite e a noite polar.
+Os **trópicos** ficam a 23,4° de latitude, ao norte do equador (Trópico de Câncer) e ao sul dele (Trópico de Capricórnio). Eles marcam os limites da região onde o Sol pode ficar a pino em algum dia do ano. O Trópico de Capricórnio passa pela cidade de São Paulo.
 
-No mapa do Diorama, essas quatro linhas aparecem tracejadas.
+Os **círculos polares** ficam a 66,6° de latitude, ou seja, 90° − 23,4°. Entre eles e os polos, há pelo menos um dia por ano em que o Sol não se põe, conhecido como sol da meia-noite, e pelo menos um dia em que ele não nasce, conhecido como noite polar.
 
-## Com outro eixo
+No mapa do Diorama, os trópicos e os círculos polares aparecem como linhas tracejadas.
 
-O Diorama permite mudar a inclinação do eixo. Só ela muda. O ano, a órbita e a duração do dia continuam os da Terra.
+## Com outra inclinação
 
-Com o eixo em pé, a 0°, não existem estações. O Sol faz o mesmo caminho em todos os dias do ano, e todo lugar tem 12 horas de luz.
+No Diorama, é possível alterar a inclinação do eixo para ver como seria um planeta diferente. Somente a inclinação muda: a duração do ano, a órbita e a duração do dia continuam iguais às da Terra.
 
-Com o eixo deitado, a 90°, as estações ficam extremas. Quase todo o planeta passa meses com o Sol sempre no céu e meses sem ver o Sol.
+Sem inclinação (0°), não há estações. O Sol faz o mesmo caminho no céu todos os dias, e o dia e a noite duram 12 horas cada em quase todo o planeta.
+
+Com o eixo inclinado 90°, as estações se tornam extremas: quase todas as regiões do planeta passam meses com o Sol sempre acima do horizonte e outros meses sem vê-lo.
