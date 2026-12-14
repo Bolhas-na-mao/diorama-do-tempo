@@ -6,6 +6,8 @@ mod gpu;
 // Os instrumentos só existem na página, mas os testes rodam no desktop.
 #[cfg(any(target_arch = "wasm32", test))]
 mod instruments;
+#[cfg(any(target_arch = "wasm32", test))]
+mod land;
 mod mesh;
 mod platform;
 mod round;

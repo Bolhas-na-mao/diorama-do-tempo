@@ -35,3 +35,9 @@ As estrelas vêm do [Yale Bright Star Catalog](http://tdc-www.harvard.edu/catalo
 ```bash
 python3 tools/stars.py caminho/para/ybsc5 > src/stars.rs
 ```
+
+Os continentes do globo vêm do [Natural Earth](https://www.naturalearthdata.com/) (1:110 milhões), também de domínio público. `src/land.rs` é gerado por `tools/land.py`, que simplifica os contornos. Para gerar de novo, baixe `ne_110m_land.geojson` e rode:
+
+```bash
+python3 tools/land.py caminho/para/ne_110m_land.geojson > src/land.rs
+```

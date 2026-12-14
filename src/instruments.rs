@@ -3,7 +3,10 @@
 //! Cada instrumento tem duas partes: uma função que desenha o momento e outra que
 //! faz o caminho contrário, de um ponto tocado no desenho para um valor.
 
-use crate::sun::{Daylight, MONTHS, Moment};
+use crate::{
+    land::LAND,
+    sun::{Daylight, MONTHS, Moment},
+};
 
 /// Lado do relógio e do globo, em unidades do SVG.
 pub const DIAL: f32 = 148.0;
@@ -21,6 +24,10 @@ const PAD: f32 = 8.0;
 
 /// Raio do globo.
 const GLOBE: f32 = 60.0;
+
+/// O Diorama não tem longitude, mas os continentes precisam de uma para girar no lugar certo.
+/// Esta é a de São Paulo, que fica no trópico de Capricórnio, como o momento inicial.
+const OBSERVER_LONGITUDE: f32 = -46.6;
 
 /// O ponto do relógio na hora dada, a uma distância do centro. O meio-dia fica em cima.
 fn on_clock(hour: f32, radius: f32) -> (f32, f32) {
@@ -166,15 +173,60 @@ fn globe_half_width(latitude: f32) -> f32 {
     GLOBE * latitude.to_radians().cos()
 }
 
-/// O planeta de lado, com o Sol à direita: a latitude escolhida e as linhas que a inclinação cria.
+/// Onde um lugar do planeta aparece no globo, e se ele está do lado da frente.
+/// O Sol fica à direita e o planeta gira para a direita: um lugar passa pelo centro do
+/// disco às 6h, chega à borda direita ao meio-dia e vai para trás à tarde.
+fn on_globe(latitude: f32, longitude: f32, moment: &Moment) -> (f32, f32, bool) {
+    // Quanto o lugar girou desde a frente do globo: a hora solar dele, em graus, a partir das 6h.
+    let turn = ((moment.hour - 6.0) * 15.0 + longitude - OBSERVER_LONGITUDE).to_radians();
+    let latitude = latitude.to_radians();
+
+    // Em volta do centro do planeta: x para a direita, y para cima, z para quem olha.
+    let x = latitude.cos() * turn.sin();
+    let y = latitude.sin();
+    let z = latitude.cos() * turn.cos();
+    // Exatamente na borda, z deveria ser 0, mas o arredondamento pode dar um pouco menos.
+    if z >= -1e-4 {
+        return (CENTER + GLOBE * x, CENTER - GLOBE * y, true);
+    }
+    // Do lado de trás: o ponto é empurrado para a borda, onde a forma termina.
+    let rim = x.hypot(y).max(1e-6);
+    (CENTER + GLOBE * x / rim, CENTER - GLOBE * y / rim, false)
+}
+
+/// Os continentes no globo, como um caminho do SVG. As formas que estão todas atrás ficam de fora.
+fn land(moment: &Moment) -> String {
+    let mut path = String::new();
+    for shape in LAND {
+        let points: Vec<(f32, f32, bool)> = shape
+            .iter()
+            .map(|&[longitude, latitude]| on_globe(latitude, longitude, moment))
+            .collect();
+        if !points.iter().any(|&(_, _, front)| front) {
+            continue;
+        }
+        for (index, (x, y, _)) in points.iter().enumerate() {
+            let command = if index == 0 { 'M' } else { 'L' };
+            path += &format!("{command}{x:.1} {y:.1}");
+        }
+        path.push('Z');
+    }
+    path
+}
+
+/// O planeta de lado, com o Sol à direita: os continentes, o lugar escolhido e as linhas que a
+/// inclinação cria.
 pub fn globe(moment: &Moment) -> String {
     // A metade escura gira com a declinação: é ela que muda ao longo do ano.
     let turn = -moment.at_hour(12.0).declination().to_degrees();
     let top = CENTER - GLOBE;
     let bottom = CENTER + GLOBE;
+    let land = land(moment);
+    // A noite é um pouco transparente, para os continentes aparecerem embaixo dela.
     let mut svg = format!(
         r#"<circle cx="{CENTER}" cy="{CENTER}" r="{GLOBE}" fill="var(--sun)"/>
-<path d="M{CENTER} {top} A{GLOBE} {GLOBE} 0 0 0 {CENTER} {bottom} Z" fill="var(--night)" transform="rotate({turn:.2} {CENTER} {CENTER})"/>
+<path d="{land}" fill="var(--land)"/>
+<path d="M{CENTER} {top} A{GLOBE} {GLOBE} 0 0 0 {CENTER} {bottom} Z" fill="var(--night)" opacity="0.85" transform="rotate({turn:.2} {CENTER} {CENTER})"/>
 <line x1="{CENTER}" x2="{CENTER}" y1="5" y2="143" stroke="var(--muted)" stroke-width="1.5"/>"#
     );
 
@@ -206,6 +258,14 @@ pub fn globe(moment: &Moment) -> String {
 <line x1="{x0:.1}" x2="{x1:.1}" y1="{y:.1}" y2="{y:.1}" stroke="var(--pink)" stroke-width="3"/>
 <circle cx="{x1:.1}" cy="{y:.1}" r="8" fill="var(--pink)" stroke="var(--bench)" stroke-width="3"/>"#
     );
+
+    // O quintal, onde ele está agora: só aparece quando está do lado da frente.
+    let (x, y, front) = on_globe(moment.latitude, OBSERVER_LONGITUDE, moment);
+    if front {
+        svg += &format!(
+            r#"<circle cx="{x:.1}" cy="{y:.1}" r="4" fill="var(--text)" stroke="var(--bench)" stroke-width="2"/>"#
+        );
+    }
     svg
 }
 
@@ -260,6 +320,29 @@ mod tests {
     fn globe_draws_tropics_and_polar_circles() {
         let dashed = globe(&noon(1.0, 0.0)).matches("stroke-dasharray").count();
         assert_eq!(dashed, 4);
+    }
+
+    #[test]
+    fn the_yard_turns_with_the_hour() {
+        let at = |hour| Moment {
+            hour,
+            ..noon(1.0, 0.0)
+        };
+        let place = |hour| on_globe(0.0, OBSERVER_LONGITUDE, &at(hour));
+
+        // Às 6h, no centro do disco; ao meio-dia, na borda do lado do Sol; às 18h, atrás.
+        let (x, y, front) = place(6.0);
+        assert!(front && (x - CENTER).abs() < 0.01 && (y - CENTER).abs() < 0.01);
+        let (x, _, front) = place(12.0);
+        assert!(front && (x - (CENTER + GLOBE)).abs() < 0.01);
+        let (_, _, front) = place(18.0);
+        assert!(!front);
+    }
+
+    #[test]
+    fn globe_draws_the_continents() {
+        assert!(globe(&noon(1.0, 0.0)).contains("fill=\"var(--land)\""));
+        assert!(land(&noon(1.0, 0.0)).matches('Z').count() > 10);
     }
 
     #[test]
