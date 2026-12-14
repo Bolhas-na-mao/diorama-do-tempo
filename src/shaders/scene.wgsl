@@ -18,7 +18,7 @@ struct Scene {
     sunlight: vec4<f32>,
     // A luz que vem do céu inteiro e ilumina as sombras.
     ambient: vec4<f32>,
-    // x: quanto o céu girou; y: a latitude. Em radianos.
+    // x: quanto o céu girou; y: a latitude, em radianos. z e w: o tamanho da tela, em pixels.
     sky: vec4<f32>,
 }
 
@@ -301,8 +301,10 @@ struct StarOutput {
 
 // Longe o bastante para não haver diferença de ponto de vista, e antes do fim da visão (100 m).
 const STAR_DISTANCE = 80.0;
-// Meia largura do quadradinho de uma estrela de magnitude 0, em metros, a 80 m de distância.
-const STAR_SIZE = 0.32;
+// O raio do brilho de uma estrela de magnitude 0, em pixels: o mesmo em qualquer tela e zoom.
+const STAR_PIXELS = 1.1;
+// O quadradinho cobre três raios, para o brilho se apagar antes da borda dele.
+const STAR_REACH = 3.0;
 
 // A cor aproximada pelo índice B-V: azulada, branca ou alaranjada.
 fn star_color(color_index: f32) -> vec3<f32> {
@@ -336,8 +338,8 @@ fn vs_star(@builtin(vertex_index) index: u32, @location(0) star: vec4<f32>) -> S
     // A magnitude já é a escala do olho, que sente o brilho em proporção, e não em quantidade:
     // basta diminuir o brilho em linha reta conforme ela cresce.
     let magnitude = star.z;
-    let brightness = clamp(1.25 - 0.22 * magnitude, 0.15, 1.5);
-    let size = STAR_SIZE * clamp(1.3 - 0.15 * magnitude, 0.55, 1.6);
+    let brightness = clamp(1.1 - 0.2 * magnitude, 0.1, 1.4);
+    let radius = STAR_PIXELS * clamp(1.4 - 0.2 * magnitude, 0.55, 1.8);
 
     // Abaixo do horizonte, apagadas como o caminho. De dia, somem: o céu claro as esconde.
     let below = select(0.3, 1.0, direction.y > 0.0);
@@ -345,18 +347,24 @@ fn vs_star(@builtin(vertex_index) index: u32, @location(0) star: vec4<f32>) -> S
 
     // Em volta da câmera, e não do quintal: assim parecem estar no infinito, como as de verdade.
     let center = scene.camera_position.xyz + direction * STAR_DISTANCE;
-    let offset = scene.camera_right.xyz * corner.x + scene.camera_up.xyz * corner.y;
+    let clip = scene.view_projection * vec4<f32>(center, 1.0);
+
+    // Os cantos andam em pixels, já na tela. A tela vai de -1 a 1, então um pixel vale
+    // 2 dividido pelo tamanho dela; vezes w, porque a GPU ainda vai dividir tudo por w.
+    let pixel = 2.0 / scene.sky.zw;
+    let offset = corner * radius * STAR_REACH * pixel * clip.w;
 
     var output: StarOutput;
-    output.position = scene.view_projection * vec4<f32>(center + offset * size, 1.0);
-    output.corner = corner;
+    output.position = clip + vec4<f32>(offset, 0.0, 0.0);
+    // No fragment shader, o canto é medido em raios da estrela.
+    output.corner = corner * STAR_REACH;
     output.light = star_color(star.w) * brightness * below * night;
     return output;
 }
 
 @fragment
 fn fs_star(input: StarOutput) -> @location(0) vec4<f32> {
-    // Um ponto que se apaga do centro para fora, sem borda dura.
-    let glow = exp(-dot(input.corner, input.corner) * 4.0);
+    // Um ponto que se apaga do centro para fora, sem borda dura. Num raio, sobra 30%.
+    let glow = exp(-dot(input.corner, input.corner) * 1.2);
     return vec4<f32>(input.light * glow, 1.0);
 }

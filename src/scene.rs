@@ -1,5 +1,5 @@
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 
 /// Os valores que valem para a cena inteira, do jeito confortável de montar no Rust.
 pub struct Scene {
@@ -22,6 +22,8 @@ pub struct Scene {
     /// Quanto o céu girou e a latitude, em radianos: o que as estrelas precisam para achar seu lugar.
     pub sidereal_angle: f32,
     pub latitude: f32,
+    /// O tamanho da tela em pixels do CSS, que não mudam com a densidade da tela.
+    pub screen: Vec2,
 }
 
 /// Os mesmos valores, no formato que a GPU lê, na mesma ordem do shader.
@@ -40,7 +42,7 @@ pub struct SceneUniform {
     sun_position: [f32; 4],
     sunlight: [f32; 4],
     ambient: [f32; 4],
-    /// O giro do céu e a latitude, e dois números de preenchimento.
+    /// O giro do céu, a latitude e o tamanho da tela.
     sky: [f32; 4],
 }
 
@@ -58,7 +60,12 @@ impl Scene {
             sun_position: vector(self.sun_position),
             sunlight: vector(self.sunlight),
             ambient: vector(self.ambient),
-            sky: [self.sidereal_angle, self.latitude, 0.0, 0.0],
+            sky: [
+                self.sidereal_angle,
+                self.latitude,
+                self.screen.x,
+                self.screen.y,
+            ],
         }
     }
 }

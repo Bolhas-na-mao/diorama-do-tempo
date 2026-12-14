@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use glam::Vec2;
 use web_time::Instant;
 use wgpu::{CurrentSurfaceTexture, util::DeviceExt};
 use winit::{dpi::PhysicalSize, window::Window};
@@ -27,11 +28,12 @@ const BACKGROUND: wgpu::Color = wgpu::Color {
     a: 1.0,
 };
 
-/// O momento em que a cena começa: 9h de 11 de dezembro, no trópico de Capricórnio.
+/// O momento em que a cena começa: 9h de 11 de dezembro, em São Paulo, no trópico de Capricórnio.
 const START: Moment = Moment {
     day: 345.0,
     hour: 9.0,
     latitude: -23.44,
+    longitude: -46.6,
     tilt: 23.44,
 };
 
@@ -172,7 +174,12 @@ impl Gpu {
         // A câmera se move, então o buffer aceita novas cópias.
         let scene_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("valores da cena"),
-            contents: bytemuck::bytes_of(&scene_uniform(&camera, &config, &moment)),
+            contents: bytemuck::bytes_of(&scene_uniform(
+                &camera,
+                &config,
+                &moment,
+                window.scale_factor() as f32,
+            )),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
 
@@ -317,8 +324,15 @@ impl Gpu {
             Field::Hour => moment.hour = value,
             Field::Latitude => moment.latitude = value,
             Field::Tilt => moment.tilt = value,
+            // A longitude dá a volta: passar de 180 a leste é chegar a -180, a oeste.
+            Field::Longitude => moment.longitude = (value + 180.0).rem_euclid(360.0) - 180.0,
         }
         self.set_moment(moment);
+    }
+
+    /// Gira o planeta embaixo do quintal: soma graus à longitude.
+    pub fn spin(&mut self, degrees: f32) {
+        self.set(Field::Longitude, self.moment.longitude + degrees);
     }
 
     /// Muda o momento da cena e redesenha.
@@ -336,7 +350,12 @@ impl Gpu {
 
     /// Envia à GPU os valores atuais da cena.
     fn update_scene(&self) {
-        let scene = scene_uniform(&self.camera, &self.config, &self.moment);
+        let scene = scene_uniform(
+            &self.camera,
+            &self.config,
+            &self.moment,
+            self.window.scale_factor() as f32,
+        );
         self.queue
             .write_buffer(&self.scene_buffer, 0, bytemuck::bytes_of(&scene));
     }
@@ -441,6 +460,7 @@ fn scene_uniform(
     camera: &Camera,
     config: &wgpu::SurfaceConfiguration,
     moment: &Moment,
+    scale_factor: f32,
 ) -> SceneUniform {
     let to_sun = moment.sun_direction();
     let (camera_right, camera_up) = camera.axes();
@@ -456,6 +476,8 @@ fn scene_uniform(
         ambient: atmosphere::ambient(to_sun),
         sidereal_angle: moment.sidereal_angle(),
         latitude: moment.latitude.to_radians(),
+        // A janela mede em pixels da tela; dividir pela densidade dá os pixels do CSS.
+        screen: Vec2::new(config.width as f32, config.height as f32) / scale_factor,
     }
     .to_uniform()
 }

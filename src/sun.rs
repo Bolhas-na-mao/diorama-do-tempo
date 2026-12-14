@@ -36,6 +36,9 @@ pub struct Moment {
     pub hour: f32,
     /// De -90 (polo sul) a 90 (polo norte).
     pub latitude: f32,
+    /// De -180 (oeste) a 180 (leste). Com a hora solar, ela não muda o céu nem a cena:
+    /// só diz em que lugar do planeta o quintal está, no globo da bancada.
+    pub longitude: f32,
     /// Inclinação do eixo do planeta. A da Terra é 23,44.
     pub tilt: f32,
 }
@@ -174,6 +177,7 @@ mod tests {
                 day,
                 hour: 12.0,
                 latitude: 0.0,
+                longitude: 0.0,
                 tilt: EARTH_TILT,
             };
             assert_close(moment.declination().to_degrees(), expected);
@@ -194,6 +198,7 @@ mod tests {
                 day,
                 hour,
                 latitude,
+                longitude: 0.0,
                 tilt: EARTH_TILT,
             };
             assert_close(moment.azimuth(), azimuth);
@@ -207,6 +212,7 @@ mod tests {
             day,
             hour,
             latitude: 0.0,
+            longitude: 0.0,
             tilt: EARTH_TILT,
         }
     }
@@ -298,6 +304,7 @@ mod tests {
                 day,
                 hour: 12.0,
                 latitude: 0.0,
+                longitude: 0.0,
                 tilt: 0.0,
             };
             assert_close(moment.declination().to_degrees(), 0.0);

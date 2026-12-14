@@ -50,9 +50,11 @@ fn shade(color: [f32; 3], point: Vec3) -> [f32; 3] {
     }
 }
 
-/// A volta inteira do Sol num dia, como um tubo fino e liso.
+/// A volta do Sol num dia inteiro, de uma meia-noite à outra, como um tubo fino e liso.
+/// Não é um círculo fechado: enquanto o planeta gira, ele também anda na órbita, e a
+/// declinação muda um pouco. O caminho é um pedaço de espiral, e as pontas não se encontram.
 fn add_loop(shape: &mut Shape, moment: &Moment, thickness: f32, color: [f32; 3]) {
-    let points: Vec<Vec3> = (0..STEPS)
+    let points: Vec<Vec3> = (0..=STEPS)
         .map(|step| {
             let hour = step as f32 * 24.0 / STEPS as f32;
             moment.at_hour(hour).sun_direction() * RADIUS
@@ -66,9 +68,11 @@ fn add_loop(shape: &mut Shape, moment: &Moment, thickness: f32, color: [f32; 3])
 
     // Um anel de vértices em volta de cada ponto.
     let first = shape.vertices.len() as u16;
+    let last = points.len() - 1;
     for (index, &point) in points.iter().enumerate() {
-        let next = points[(index + 1) % STEPS];
-        let previous = points[(index + STEPS - 1) % STEPS];
+        // Nas pontas, falta um vizinho: usa-se o próprio ponto no lugar dele.
+        let next = points[(index + 1).min(last)];
+        let previous = points[index.saturating_sub(1)];
 
         // Três direções em ângulo reto: ao longo do caminho, para fora e para o lado.
         // O caminho fica numa esfera, então "para fora" é a direção do centro até o ponto.
@@ -88,10 +92,9 @@ fn add_loop(shape: &mut Shape, moment: &Moment, thickness: f32, color: [f32; 3])
         }
     }
 
-    // Cada anel se liga ao seguinte por dois triângulos em cada lado. O último volta ao primeiro.
-    let rings = STEPS as u16;
-    for ring in 0..rings {
-        let next = (ring + 1) % rings;
+    // Cada anel se liga ao seguinte por dois triângulos em cada lado.
+    for ring in 0..STEPS as u16 {
+        let next = ring + 1;
         for corner in 0..SIDES {
             let following = (corner + 1) % SIDES;
             let a = first + ring * SIDES + corner;
@@ -118,6 +121,7 @@ mod tests {
             day: 172.0,
             hour: 12.0,
             latitude,
+            longitude: 0.0,
             tilt,
         }
     }
@@ -126,7 +130,7 @@ mod tests {
     fn loop_has_one_ring_per_step() {
         let mut shape = Shape::default();
         add_loop(&mut shape, &moment(-23.44, 23.44), 0.03, [1.0; 3]);
-        assert_eq!(shape.vertices.len(), STEPS * SIDES as usize);
+        assert_eq!(shape.vertices.len(), (STEPS + 1) * SIDES as usize);
         assert_eq!(shape.indices.len(), STEPS * SIDES as usize * 6);
     }
 

@@ -3,8 +3,9 @@
 use crate::sun::{Daylight, Moment};
 
 /// Cada texto com o id do elemento da página onde ele aparece.
-pub fn describe(moment: &Moment) -> [(&'static str, String); 8] {
+pub fn describe(moment: &Moment) -> [(&'static str, String); 9] {
     let hemisphere = if moment.latitude < 0.0 { "S" } else { "N" };
+    let side = if moment.longitude < 0.0 { "O" } else { "L" };
     let azimuth = moment.azimuth();
     let (sunrise, sunset) = match moment.daylight() {
         Daylight::Normal { sunrise, sunset } => (
@@ -20,6 +21,10 @@ pub fn describe(moment: &Moment) -> [(&'static str, String); 8] {
         (
             "latitude-text",
             format!("{} {hemisphere}", degrees(moment.latitude.abs())),
+        ),
+        (
+            "longitude-text",
+            format!("{} {side}", degrees(moment.longitude.abs())),
         ),
         ("tilt-text", degrees(moment.tilt)),
         ("altitude", degrees(moment.altitude())),

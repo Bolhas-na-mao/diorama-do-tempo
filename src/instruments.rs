@@ -25,10 +25,6 @@ const PAD: f32 = 8.0;
 /// Raio do globo.
 const GLOBE: f32 = 60.0;
 
-/// O Diorama não tem longitude, mas os continentes precisam de uma para girar no lugar certo.
-/// Esta é a de São Paulo, que fica no trópico de Capricórnio, como o momento inicial.
-const OBSERVER_LONGITUDE: f32 = -46.6;
-
 /// O ponto do relógio na hora dada, a uma distância do centro. O meio-dia fica em cima.
 fn on_clock(hour: f32, radius: f32) -> (f32, f32) {
     let angle = ((hour - 12.0) * 15.0).to_radians();
@@ -178,7 +174,7 @@ fn globe_half_width(latitude: f32) -> f32 {
 /// disco às 6h, chega à borda direita ao meio-dia e vai para trás à tarde.
 fn on_globe(latitude: f32, longitude: f32, moment: &Moment) -> (f32, f32, bool) {
     // Quanto o lugar girou desde a frente do globo: a hora solar dele, em graus, a partir das 6h.
-    let turn = ((moment.hour - 6.0) * 15.0 + longitude - OBSERVER_LONGITUDE).to_radians();
+    let turn = ((moment.hour - 6.0) * 15.0 + longitude - moment.longitude).to_radians();
     let latitude = latitude.to_radians();
 
     // Em volta do centro do planeta: x para a direita, y para cima, z para quem olha.
@@ -260,13 +256,20 @@ pub fn globe(moment: &Moment) -> String {
     );
 
     // O quintal, onde ele está agora: só aparece quando está do lado da frente.
-    let (x, y, front) = on_globe(moment.latitude, OBSERVER_LONGITUDE, moment);
+    let (x, y, front) = on_globe(moment.latitude, moment.longitude, moment);
     if front {
         svg += &format!(
             r#"<circle cx="{x:.1}" cy="{y:.1}" r="4" fill="var(--text)" stroke="var(--bench)" stroke-width="2"/>"#
         );
     }
     svg
+}
+
+/// Quanto girar o planeta, em graus, quando o dedo anda de lado no globo.
+/// Arrastar de um lado ao outro do disco dá meia volta. Arrastar para a direita leva os
+/// continentes para a direita: o quintal passa a estar mais a oeste.
+pub fn spin_from(dx: f32) -> f32 {
+    -dx * 180.0
 }
 
 /// A latitude apontada por um toque no globo. Só a altura do toque importa.
@@ -300,6 +303,7 @@ mod tests {
             day,
             hour: 12.0,
             latitude,
+            longitude: 0.0,
             tilt: 23.44,
         }
     }
@@ -328,7 +332,7 @@ mod tests {
             hour,
             ..noon(1.0, 0.0)
         };
-        let place = |hour| on_globe(0.0, OBSERVER_LONGITUDE, &at(hour));
+        let place = |hour| on_globe(0.0, 0.0, &at(hour));
 
         // Às 6h, no centro do disco; ao meio-dia, na borda do lado do Sol; às 18h, atrás.
         let (x, y, front) = place(6.0);
@@ -343,6 +347,12 @@ mod tests {
     fn globe_draws_the_continents() {
         assert!(globe(&noon(1.0, 0.0)).contains("fill=\"var(--land)\""));
         assert!(land(&noon(1.0, 0.0)).matches('Z').count() > 10);
+    }
+
+    #[test]
+    fn dragging_right_moves_the_yard_west() {
+        // Meio disco para a direita: os continentes andam um quarto de volta, e o quintal vai a oeste.
+        assert_eq!(spin_from(0.5), -90.0);
     }
 
     #[test]
