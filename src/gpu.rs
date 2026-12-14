@@ -226,6 +226,14 @@ impl Gpu {
         self.window.request_redraw();
     }
 
+    /// Aproxima ou afasta a câmera. Valores positivos aproximam.
+    pub fn zoom(&mut self, amount: f32) {
+        // Cada passo muda a distância numa proporção: o zoom parece igual de perto e de longe.
+        self.camera.zoom((-amount).exp());
+        self.update_scene();
+        self.window.request_redraw();
+    }
+
     /// Mostra ou esconde o caminho do Sol.
     pub fn toggle_sun_path(&mut self) {
         self.show_sun_path = !self.show_sun_path;

@@ -20,7 +20,7 @@ impl Default for Camera {
         Self {
             yaw: 143.0,
             pitch: 26.0,
-            distance: 18.0,
+            distance: 26.0,
         }
     }
 }
@@ -30,6 +30,11 @@ impl Camera {
     pub fn orbit(&mut self, yaw: f32, pitch: f32) {
         self.yaw += yaw;
         self.pitch = (self.pitch + pitch).clamp(5.0, 85.0);
+    }
+
+    /// Aproxima (menor que 1) ou afasta (maior que 1) a câmera, dentro de limites.
+    pub fn zoom(&mut self, factor: f32) {
+        self.distance = (self.distance * factor).clamp(10.0, 45.0);
     }
 
     /// Matriz que leva um ponto do mundo para a tela.

@@ -23,7 +23,9 @@ use std::sync::Arc;
 use winit::{
     application::ApplicationHandler,
     dpi::PhysicalPosition,
-    event::{ElementState, KeyEvent, MouseButton, Touch, TouchPhase, WindowEvent},
+    event::{
+        ElementState, KeyEvent, MouseButton, MouseScrollDelta, Touch, TouchPhase, WindowEvent,
+    },
     event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy},
     keyboard::{KeyCode, PhysicalKey},
     window::WindowId,
@@ -148,6 +150,14 @@ impl ApplicationHandler<Message> for App {
                     gpu.drag(position.x - self.cursor.x, position.y - self.cursor.y);
                 }
                 self.cursor = position;
+            }
+            // A roda do mouse aproxima e afasta. Ela chega em "linhas" ou, no touchpad, em pixels.
+            WindowEvent::MouseWheel { delta, .. } => {
+                let amount = match delta {
+                    MouseScrollDelta::LineDelta(_, lines) => lines * 0.1,
+                    MouseScrollDelta::PixelDelta(pixels) => pixels.y as f32 * 0.002,
+                };
+                gpu.zoom(amount);
             }
             // Um dedo na tela gira a câmera como o mouse. Os outros dedos são ignorados.
             WindowEvent::Touch(Touch {
