@@ -1,14 +1,17 @@
 # Onde está o Sol
 
-<p class="lead">Para dizer onde o Sol está no céu, bastam dois números: a altura e a direção. Os dois mudam com a hora, com o dia do ano e com o lugar de onde se olha.</p>
+<p class="lead">Aponte o braço para o Sol. Duas medidas descrevem esse gesto: quanto o braço sobe e para que lado ele aponta. Com elas, dá para dizer onde o Sol está em qualquer momento.</p>
 
 ## Altura e direção
 
-- **Altura**: o ângulo entre o horizonte e o Sol. Vale 0° no nascer e no pôr, e 90° quando o Sol está bem em cima da cabeça, o que se chama **a pino**. Abaixo de 0°, o Sol está escondido pelo planeta: é noite.
-- **Direção**, também chamada de **azimute**: para que lado do horizonte olhar. Ela é medida a partir do norte, girando para o leste: norte é 0°, leste 90°, sul 180° e oeste 270°.
+Quanto o braço sobe é a **altura** do Sol. Ela é medida em graus, a partir do horizonte. No nascer e no pôr do Sol, o braço fica rente ao horizonte, e a altura é 0°. Com o Sol bem em cima da cabeça, o braço aponta para cima, e a altura é 90°. Esse é o Sol a pino.
+
+Quando a altura fica negativa, o Sol está abaixo do horizonte, escondido pelo próprio planeta. É noite.
+
+Para que lado o braço aponta é a **direção**. Os astrônomos a chamam de azimute. Ela também é medida em graus, girando pelo horizonte a partir do norte. O leste fica em 90°, o sul em 180° e o oeste em 270°.
 
 <figure>
-<svg viewBox="0 0 560 310" role="img" aria-label="Um observador no centro de um chão em perspectiva. Uma linha vai até o Sol; o ângulo com o chão é a altura, e o ângulo no chão, a partir do norte, é a direção.">
+<svg viewBox="0 0 560 310" role="img" aria-label="Uma pessoa no centro de um chão em perspectiva. Uma linha vai até o Sol. O ângulo dessa linha com o chão é a altura; o ângulo no chão, a partir do norte, é a direção.">
 <ellipse cx="280" cy="210" rx="230" ry="70" fill="var(--bolhas-land)" fill-opacity="0.18" stroke="var(--figure-muted)"/>
 <text x="280" y="128" text-anchor="middle">N</text>
 <text x="280" y="300" text-anchor="middle">S</text>
@@ -26,39 +29,41 @@
 <text x="456" y="62">Sol</text>
 <circle cx="280" cy="210" r="4" fill="var(--figure-line)"/>
 </svg>
-<figcaption>A altura se mede de baixo para cima, a partir do horizonte. A direção se mede no chão, a partir do norte.</figcaption>
+<figcaption>A altura sobe a partir do horizonte. A direção gira pelo chão a partir do norte.</figcaption>
 </figure>
 
 ## A hora solar
 
-O Diorama usa a **hora solar**: meio-dia é o instante em que o Sol chega ao ponto mais alto do dia, naquele lugar.
+No Diorama, meio-dia é o momento em que o Sol chega ao ponto mais alto do dia. Essa é a **hora solar**.
 
-O relógio comum funciona de outro jeito. Ele segue o **fuso horário**, que é a mesma hora para uma faixa larga do planeta, então o Sol não chega ao ponto mais alto ao mesmo tempo em todos os lugares dessa faixa. A diferença entre a hora do relógio e a hora solar pode passar de meia hora, conforme o lugar e a época do ano. A hora solar dispensa tudo isso: ela depende só do Sol.
+O relógio do celular marca outra coisa. Ele segue o fuso horário, que dá a mesma hora a uma faixa larga do planeta. Dentro dessa faixa, cada cidade vê o Sol no ponto mais alto num momento diferente. Em São Paulo, isso acontece entre 11h50 e 12h20 do relógio, conforme a época do ano.
 
-A Terra dá uma volta completa, 360°, em 24 horas: são **15° por hora**. O quanto o céu já girou desde o meio-dia se chama **ângulo horário**, e costuma ser escrito como *H*:
+A Terra dá uma volta inteira, de 360°, em 24 horas. Então o céu gira 15° a cada hora. O quanto ele já girou desde o meio-dia é o **ângulo horário**, escrito *H*:
 
 \\[ H = (\text{hora} - 12) \times 15° \\]
 
-Às 9h, *H* vale −45°: faltam três horas, ou 45°, para o meio-dia. Às 18h, vale +90°.
+Às 9h, faltam três horas para o meio-dia, e *H* vale −45°. Às 18h, *H* vale +90°.
 
 ## A declinação
 
-Ao longo do ano, o Sol não passa sempre pela mesma altura do céu. A **declinação**, escrita como *δ*, é a latitude da Terra onde o Sol está a pino naquele dia: cerca de 23,4° ao norte do equador em junho, e 23,4° ao sul em dezembro. O motivo está em [As estações](estacoes.md).
+O Sol do meio-dia não passa sempre na mesma altura. Em São Paulo, ele fica quase em cima da cabeça em dezembro e a apenas 43° em junho.
+
+A medida que descreve essa mudança é a **declinação**, escrita *δ*. Ela é a latitude do planeta onde o Sol está a pino naquele dia. Vai de 23,4° norte, em junho, até 23,4° sul, em dezembro. A página [As estações](estacoes.md) explica por quê.
 
 ## A conta
 
-Com três medidas, a **latitude** do lugar (*φ*), a **declinação** do dia (*δ*) e o **ângulo horário** da hora (*H*), a altura do Sol sai de uma única fórmula da trigonometria esférica:
+Três medidas bastam para calcular a altura do Sol: a latitude do lugar (*φ*), a declinação do dia (*δ*) e o ângulo horário (*H*). A fórmula vem da trigonometria esférica, a geometria das figuras desenhadas sobre uma esfera.
 
 \\[ \sin(\text{altura}) = \sin\varphi \\, \sin\delta + \cos\varphi \\, \cos\delta \\, \cos H \\]
 
-Um jeito de ler a fórmula: ao meio-dia, *H* é zero, e ela se resume a
+Ao meio-dia, *H* é zero, e a fórmula fica bem mais simples:
 
 \\[ \text{altura ao meio-dia} = 90° - |\varphi - \delta| \\]
 
-Ou seja, o Sol fica tão mais baixo quanto mais longe você estiver da latitude onde ele está a pino. Em São Paulo (*φ* = −23,4°), no começo de dezembro (*δ* ≈ −23°), o Sol do meio-dia fica a quase 90°: praticamente a pino.
+Ela mostra que o Sol do meio-dia fica mais baixo quanto mais longe você estiver da latitude onde ele está a pino. Em São Paulo (*φ* = −23,4°), no começo de dezembro (*δ* ≈ −23°), a conta dá quase 90°.
 
-A direção sai de uma conta parecida, com as mesmas três medidas.
+A direção sai de outra fórmula, com as mesmas três medidas.
 
 ## Conferido com dados reais
 
-As posições do Sol no Diorama foram comparadas com a calculadora solar da NOAA, a agência americana de oceanos e atmosfera, em vários dias e lugares. A diferença ficou abaixo de 0,1°, menos do que um quinto do tamanho do próprio Sol no céu.
+Comparamos as posições do Sol no Diorama com a calculadora solar da NOAA, a agência americana de oceanos e atmosfera, em vários dias e lugares. A diferença ficou abaixo de 0,1°. Para comparar: o próprio Sol ocupa cerca de 0,5° no céu.

@@ -11,5 +11,7 @@ src = "src"
 default-theme = "navy"
 preferred-dark-theme = "navy"
 additional-css = ["theme/bolhas.css"]
+# Traduz as frases da busca, que o mdBook monta em inglês.
+additional-js = ["theme/pt-br.js"]
 mathjax-support = true
 no-section-label = true
