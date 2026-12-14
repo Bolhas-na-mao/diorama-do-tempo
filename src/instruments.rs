@@ -256,6 +256,40 @@ pub fn map(moment: &Moment, width: f32) -> String {
     svg
 }
 
+/// Lado do desenho do planeta, em unidades do SVG.
+pub const PLANET_BOX: f32 = 100.0;
+
+/// O planeta de lado: o plano da órbita na horizontal, o eixo inclinado e o equador.
+/// O arco mostra o ângulo entre o eixo e a vertical: é a inclinação.
+pub fn planet(moment: &Moment) -> String {
+    let center = PLANET_BOX / 2.0;
+    let radius = 24.0;
+    let tilt = moment.tilt;
+
+    // O eixo passa um pouco para fora do planeta; o equador fica dentro dele.
+    let (axis_top, axis_bottom) = (center - 40.0, center + 40.0);
+    let (equator_left, equator_right) = (center - radius, center + radius);
+
+    // O arco do ângulo vai da vertical até o eixo, a 34 unidades do centro.
+    let reach = 34.0;
+    let (arc_x, arc_y) = (
+        center + reach * tilt.to_radians().sin(),
+        center - reach * tilt.to_radians().cos(),
+    );
+    let vertical_top = center - reach;
+
+    format!(
+        r#"<line x1="2" x2="98" y1="{center}" y2="{center}" stroke="var(--muted)" stroke-dasharray="3 4" opacity="0.6"/>
+<line x1="{center}" x2="{center}" y1="{axis_top}" y2="{center}" stroke="var(--muted)" stroke-dasharray="2 3" opacity="0.6"/>
+<path d="M{center} {vertical_top} A{reach} {reach} 0 0 1 {arc_x:.1} {arc_y:.1}" fill="none" stroke="var(--pink)" stroke-width="1.5"/>
+<circle cx="{center}" cy="{center}" r="{radius}" fill="var(--land)"/>
+<g transform="rotate({tilt:.2} {center} {center})">
+<line x1="{equator_left}" x2="{equator_right}" y1="{center}" y2="{center}" stroke="var(--bench)" stroke-width="1.5"/>
+<line x1="{center}" x2="{center}" y1="{axis_top}" y2="{axis_bottom}" stroke="var(--pink)" stroke-width="2.5"/>
+</g>"#
+    )
+}
+
 /// A latitude apontada por um toque no mapa. Só a altura do toque importa.
 pub fn latitude_from(y: f32) -> f32 {
     (90.0 - y * 180.0).clamp(-90.0, 90.0)
@@ -320,6 +354,16 @@ mod tests {
         };
         assert!(terminator(0.0, &moment) > 60.0);
         assert!(terminator(180.0, &moment) < -60.0);
+    }
+
+    #[test]
+    fn planet_leans_by_the_tilt() {
+        assert!(planet(&noon(1.0, 0.0)).contains("rotate(23.44 "));
+        let upright = Moment {
+            tilt: 0.0,
+            ..noon(1.0, 0.0)
+        };
+        assert!(planet(&upright).contains("rotate(0.00 "));
     }
 
     #[test]

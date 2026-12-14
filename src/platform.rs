@@ -91,6 +91,14 @@ mod web {
             .unwrap_or_else(|| panic!("a página não tem o elemento #{id} esperado"))
     }
 
+    /// Os atalhos do eixo: o id do botão e a inclinação que ele escolhe.
+    const TILT_PRESETS: [(&str, f32); 4] = [
+        ("tilt-earth", 23.44),
+        ("tilt-none", 0.0),
+        ("tilt-mars", 25.19),
+        ("tilt-flat", 90.0),
+    ];
+
     /// Faz os controles da página mandarem mensagens ao loop de eventos.
     pub fn connect_controls(proxy: &EventLoopProxy<Message>) {
         drag("hour-dial", proxy, |x, y, _| {
@@ -108,6 +116,10 @@ mod web {
                 element::<HtmlInputElement>("tilt").value_as_number() as f32,
             )
         });
+        // Cada atalho do eixo guarda o seu valor dentro da closure, com o move.
+        for (id, tilt) in TILT_PRESETS {
+            listen(id, "click", proxy, move || Message::Set(Field::Tilt, tilt));
+        }
         listen("play", "click", proxy, || Message::ToggleTime);
         listen("sun-path", "change", proxy, || Message::ToggleSunPath);
     }
@@ -141,7 +153,13 @@ mod web {
     }
 
     /// Faz um elemento mandar uma mensagem sempre que o evento acontecer.
-    fn listen(id: &str, event: &str, proxy: &EventLoopProxy<Message>, message: fn() -> Message) {
+    /// A mensagem pode ser qualquer closure, inclusive uma que guarda um valor, como os atalhos do eixo.
+    fn listen(
+        id: &str,
+        event: &str,
+        proxy: &EventLoopProxy<Message>,
+        message: impl Fn() -> Message + 'static,
+    ) {
         let proxy = proxy.clone();
         let closure = Closure::<dyn FnMut()>::new(move || {
             let _ = proxy.send_event(message());
@@ -172,6 +190,12 @@ mod web {
         map.set_inner_html(&instruments::map(moment, width));
 
         element::<HtmlInputElement>("tilt").set_value_as_number(moment.tilt.into());
+        element::<Element>("planet").set_inner_html(&instruments::planet(moment));
+        // O atalho do eixo atual fica marcado: assim se sabe, por exemplo, se é o da Terra.
+        for (id, tilt) in TILT_PRESETS {
+            let pressed = (moment.tilt - tilt).abs() < 0.01;
+            let _ = element::<Element>(id).set_attribute("aria-pressed", &pressed.to_string());
+        }
         for (id, text) in text::describe(moment) {
             element::<Element>(id).set_text_content(Some(&text));
         }

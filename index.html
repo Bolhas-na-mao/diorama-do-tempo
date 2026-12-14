@@ -204,11 +204,43 @@
         margin: 0;
         text-align: right;
       }
-      .axis {
-        display: grid;
-        gap: 4px;
-        padding-top: 8px;
+      /* O eixo do planeta: embaixo, na largura toda, separado dos dados. */
+      .planet {
+        grid-column: 1 / -1;
+        padding-top: 14px;
         border-top: 1px solid var(--line);
+      }
+      .planet-body {
+        display: grid;
+        grid-template-columns: 100px minmax(0, 1fr);
+        gap: 16px;
+        align-items: center;
+      }
+      .presets {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 12px;
+      }
+      /* Os atalhos são botões discretos; o escolhido fica rosa. */
+      .preset {
+        min-width: 0;
+        min-height: 28px;
+        padding: 2px 10px;
+        border: 1px solid var(--line);
+        background: transparent;
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 500;
+      }
+      /* O da Terra tem a borda rosa mesmo sem estar escolhido: é a referência. */
+      .preset.earth {
+        border-color: var(--pink);
+      }
+      .preset[aria-pressed="true"] {
+        border-color: var(--pink);
+        background: var(--pink);
+        color: var(--ink);
       }
       :focus-visible {
         outline: 2px solid var(--pink);
@@ -291,12 +323,24 @@
           <dt>Se põe</dt>
           <dd id="sunset"></dd>
         </dl>
-        <div class="axis">
-          <div class="row">
-            <label for="tilt">Eixo do planeta</label>
-            <output class="val" id="tilt-text"></output>
+      </section>
+
+      <section class="tool planet">
+        <div class="row">
+          <h2><label for="tilt">Eixo do planeta</label></h2>
+          <output class="val" id="tilt-text"></output>
+        </div>
+        <div class="planet-body">
+          <svg id="planet" viewBox="0 0 100 100" aria-hidden="true"></svg>
+          <div class="planet-controls">
+            <input id="tilt" type="range" min="0" max="90" step="any" />
+            <div class="presets">
+              <button id="tilt-earth" class="preset earth">Eixo da Terra · 23,4°</button>
+              <button id="tilt-none" class="preset">Sem estações · 0°</button>
+              <button id="tilt-mars" class="preset">Marte · 25,2°</button>
+              <button id="tilt-flat" class="preset">Deitado · 90°</button>
+            </div>
           </div>
-          <input id="tilt" type="range" min="0" max="90" step="any" />
         </div>
       </section>
     </main>
