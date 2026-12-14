@@ -125,15 +125,9 @@
         overflow-y: auto;
         border-left: 1px solid var(--line);
       }
-      /* O ano vem primeiro, na largura toda. */
-      .year {
-        order: -1;
-        grid-column: 1 / -1;
-      }
-      /* O mapa vem logo depois do ano, também na largura toda. */
-      .place {
-        order: -1;
-        grid-column: 1 / -1;
+      /* Quando: o dia e a hora juntos, com o botão que faz o tempo correr. */
+      .when .dial {
+        margin-top: 4px;
       }
       .tool {
         display: flex;
@@ -296,20 +290,17 @@
     </div>
 
     <main class="bench">
-      <section class="tool">
-        <div class="row">
-          <h2>Hora solar</h2>
-          <output class="val" id="clock"></output>
-        </div>
-        <svg id="hour-dial" class="dial" viewBox="0 0 148 148" aria-label="Hora solar"></svg>
-      </section>
-
-      <section class="tool year">
+      <section class="tool when">
         <div class="row">
           <h2>Dia do ano</h2>
           <output class="val" id="date"></output>
         </div>
         <svg id="year-chart" aria-label="Dia do ano"></svg>
+        <div class="row">
+          <h2>Hora solar</h2>
+          <output class="val" id="clock"></output>
+        </div>
+        <svg id="hour-dial" class="dial" viewBox="0 0 148 148" aria-label="Hora solar"></svg>
         <button id="play">Animar</button>
       </section>
 
