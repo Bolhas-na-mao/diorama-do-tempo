@@ -27,7 +27,7 @@ Escolha o dia do ano, a hora e a latitude, e veja o Sol, as sombras e o céu mud
 
 ## Como funciona
 
-O Diorama tem um [guia](guia/src/onde-esta-o-sol.md) que explica os conceitos por trás da cena: como se calcula a posição do Sol, por que existem as estações, por que o céu é azul. É escrito para quem quer entender, sem precisar saber programar.
+O Diorama tem um [guia](guia/src/introducao.md) que explica os conceitos por trás da cena: como se calcula a posição do Sol, por que existem as estações, por que o céu é azul. É escrito para quem quer entender, sem precisar saber programar.
 
 <p align="center">
   <img src="docs/guia.png" alt="O guia do Diorama do Tempo, com o sumário à esquerda e a página Onde está o Sol, com texto e um diagrama." width="720">
