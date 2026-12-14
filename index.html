@@ -98,11 +98,11 @@
         margin: 0;
       }
 
-      /* A bancada: o ano em cima, os dois mostradores lado a lado e os dados embaixo.
+      /* A bancada: uma coluna, com cada instrumento na largura toda.
          Ela rola sozinha se não couber na altura. */
       .bench {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
         /* As linhas ficam do tamanho do conteúdo, juntas no alto. */
         align-content: start;
         gap: 22px 20px;
@@ -307,8 +307,6 @@
       <section class="tool now">
         <div class="row"><h2>Agora no quintal</h2></div>
         <dl>
-          <dt>Longitude</dt>
-          <dd id="longitude-text"></dd>
           <dt>Altura do Sol</dt>
           <dd id="altitude"></dd>
           <dt>Direção</dt>
@@ -317,6 +315,12 @@
           <dd id="sunrise"></dd>
           <dt>Se põe</dt>
           <dd id="sunset"></dd>
+          <dt>Duração do dia</dt>
+          <dd id="day-length"></dd>
+          <dt>Sombra de 1 m</dt>
+          <dd id="shadow"></dd>
+          <dt>Sol a pino em</dt>
+          <dd id="declination"></dd>
         </dl>
       </section>
 
