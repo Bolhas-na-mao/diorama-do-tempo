@@ -1,0 +1,5 @@
+# Depois de cada build, o guia (mdBook) é gerado dentro do site, em /guia/.
+[[hooks]]
+stage = "post_build"
+command = "sh"
+command_arguments = ["-c", "mdbook build guia --dest-dir \"$TRUNK_STAGING_DIR/guia\""]

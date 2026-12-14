@@ -81,6 +81,18 @@
         letter-spacing: -0.02em;
         pointer-events: none;
       }
+      /* O link para o guia, logo abaixo do título. */
+      .guide {
+        position: absolute;
+        top: 48px;
+        left: 20px;
+        color: inherit;
+        font-size: 14px;
+        opacity: 0.8;
+      }
+      .guide:hover {
+        opacity: 1;
+      }
       .toggle {
         position: absolute;
         top: 14px;
@@ -259,7 +271,8 @@
         body {
           grid-template-rows: 44% minmax(0, 1fr);
         }
-        h1 {
+        h1,
+        .guide {
           left: 16px;
         }
         .toggle {
@@ -272,6 +285,7 @@
     <div class="stage" id="stage">
       <canvas id="scene" aria-label="Quintal em 3D. Arraste para girar."></canvas>
       <h1>Diorama do Tempo</h1>
+      <a class="guide" href="guia/" target="_blank">Como funciona</a>
       <label class="toggle" for="sun-path">
         <input type="checkbox" id="sun-path" checked />
         Caminho do Sol

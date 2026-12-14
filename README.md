@@ -28,6 +28,22 @@ Depois, para abrir em `http://localhost:8080`:
 trunk serve
 ```
 
+## Guia
+
+`guia/` é a documentação conceitual do Diorama (o que cada coisa significa, de onde vêm os dados, quais cálculos), publicada em `/guia/`. É feita com o [mdBook](https://rust-lang.github.io/mdBook/), e o Trunk a gera junto com o site (`Trunk.toml`). Uma vez:
+
+```bash
+cargo install --locked mdbook
+```
+
+Para ver só o guia enquanto escreve, em `http://localhost:3000`:
+
+```bash
+mdbook serve guia
+```
+
+Cada página é um arquivo em `guia/src/`, e a ordem fica em `guia/src/SUMMARY.md`.
+
 ## Dados
 
 As estrelas vêm do [Yale Bright Star Catalog](http://tdc-www.harvard.edu/catalogs/bsc5.html), 5ª edição (Hoffleit e Warren, 1991), de domínio público. `src/stars.rs` é gerado por `tools/stars.py` com as estrelas até a magnitude 4,5. Para gerar de novo, baixe e descompacte `ybsc5.gz` e rode:

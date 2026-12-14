@@ -1,0 +1,15 @@
+# O guia do Diorama do Tempo: os conceitos por trás da cena, para quem quiser entender.
+# Gerado pelo mdBook: `mdbook serve guia` para ver enquanto escreve.
+
+[book]
+title = "Diorama do Tempo · Guia"
+authors = ["Bolhas na Mão"]
+language = "pt-BR"
+src = "src"
+
+[output.html]
+default-theme = "navy"
+preferred-dark-theme = "navy"
+additional-css = ["theme/bolhas.css"]
+mathjax-support = true
+no-section-label = true
