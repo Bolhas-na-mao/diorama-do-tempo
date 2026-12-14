@@ -224,10 +224,17 @@ fn sky_light(direction: vec3<f32>, to_sun: vec3<f32>) -> vec3<f32> {
 
 @fragment
 fn fs_sky(input: SkyOutput) -> @location(0) vec4<f32> {
-    // O quintal flutua, sem chão em volta: abaixo do olhar mais baixo, repete-se a cor dele.
+    // O quintal flutua, sem chão em volta: abaixo do olhar mais baixo, repete-se a cor dele,
+    // do mesmo lado do horizonte. Só subir o y e normalizar não serve: olhando quase reto
+    // para baixo, x e z são quase zero, e a direção viraria "quase reto para cima", com o Sol.
     var direction = view_direction(input.screen);
-    direction.y = max(direction.y, LOWEST_VIEW);
-    direction = normalize(direction);
+    if (direction.y < LOWEST_VIEW) {
+        // O lado do horizonte para onde se olha. Reto para baixo não há lado: vale qualquer um.
+        let ground = length(direction.xz);
+        let side = select(vec2<f32>(1.0, 0.0), direction.xz / ground, ground > 1e-4);
+        let along = sqrt(1.0 - LOWEST_VIEW * LOWEST_VIEW);
+        direction = vec3<f32>(side.x * along, LOWEST_VIEW, side.y * along);
+    }
 
     let sky = sky_light(direction, scene.to_sun.xyz) + NIGHT;
 
