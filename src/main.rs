@@ -10,6 +10,7 @@ mod shadow;
 mod shape;
 mod sun;
 mod sun_path;
+mod text;
 mod vertex;
 mod yard;
 

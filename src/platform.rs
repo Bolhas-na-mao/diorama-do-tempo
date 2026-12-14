@@ -18,7 +18,7 @@ mod desktop {
         window::{Window, WindowAttributes},
     };
 
-    use crate::{App, Message, sun::Moment};
+    use crate::{App, Message, sun::Moment, text};
 
     pub fn init_logging() {
         env_logger::init();
@@ -43,10 +43,10 @@ mod desktop {
     /// No desktop não há controles na tela, só as teclas.
     pub fn connect_controls(_proxy: &EventLoopProxy<Message>) {}
 
-    /// Sem página, a hora aparece no título da janela.
+    /// Sem página, os textos aparecem no título da janela.
     pub fn show_moment(window: &Window, moment: &Moment) {
-        let title = format!("Diorama do Tempo · {} · {}", moment.date(), moment.clock());
-        window.set_title(&title);
+        let texts = text::describe(moment).map(|(_, text)| text);
+        window.set_title(&format!("Diorama do Tempo · {}", texts.join(" · ")));
     }
 }
 
@@ -60,7 +60,7 @@ mod web {
         window::{Window, WindowAttributes},
     };
 
-    use crate::{App, Message, sun::Moment};
+    use crate::{App, Message, sun::Moment, text};
 
     /// Mostra os erros do Rust no console do navegador.
     pub fn init_logging() {
@@ -128,23 +128,8 @@ mod web {
             element::<HtmlInputElement>(id).set_value_as_number(value.into());
         }
 
-        let hemisphere = if moment.latitude < 0.0 { "S" } else { "N" };
-        let texts = [
-            ("date", moment.date()),
-            ("clock", moment.clock()),
-            (
-                "latitude-text",
-                format!("{} {hemisphere}", degrees(moment.latitude.abs())),
-            ),
-            ("tilt-text", degrees(moment.tilt)),
-        ];
-        for (id, text) in texts {
+        for (id, text) in text::describe(moment) {
             element::<Element>(id).set_text_content(Some(&text));
         }
-    }
-
-    /// Um ângulo com uma casa decimal e vírgula: 23.44 vira "23,4°".
-    fn degrees(value: f32) -> String {
-        format!("{value:.1}°").replace('.', ",")
     }
 }

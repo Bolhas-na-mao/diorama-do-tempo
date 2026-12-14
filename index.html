@@ -34,12 +34,40 @@
         background: rgba(255, 255, 255, 0.8);
         font: 14px monospace;
       }
+      /* Os dados sobre o momento, no canto de cima. */
+      .data {
+        position: fixed;
+        top: 24px;
+        left: 24px;
+        margin: 0;
+        display: grid;
+        grid-template-columns: auto auto;
+        gap: 4px 12px;
+        padding: 10px 16px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.8);
+        font: 14px monospace;
+      }
+      .data dd {
+        margin: 0;
+      }
       .controls input {
         width: min(320px, 50vw);
       }
     </style>
   </head>
   <body>
+    <dl class="data">
+      <dt>Altura do Sol</dt>
+      <dd id="altitude"></dd>
+      <dt>Direção</dt>
+      <dd id="direction"></dd>
+      <dt>Nascer</dt>
+      <dd id="sunrise"></dd>
+      <dt>Pôr</dt>
+      <dd id="sunset"></dd>
+    </dl>
+
     <div class="controls">
       <label for="day">Dia</label>
       <input id="day" type="range" min="1" max="365" step="1" />

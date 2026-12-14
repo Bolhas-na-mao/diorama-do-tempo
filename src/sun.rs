@@ -1,5 +1,16 @@
 use glam::Vec3;
 
+/// Como é o dia quanto à luz do Sol.
+#[derive(Debug, PartialEq)]
+pub enum Daylight {
+    /// O Sol nasce e se põe nestas horas.
+    Normal { sunrise: f32, sunset: f32 },
+    /// O Sol passa o dia inteiro acima do horizonte.
+    Always,
+    /// O Sol não aparece.
+    Never,
+}
+
 /// Um lugar e um instante: tudo o que define onde o Sol está. Ângulos em graus.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Moment {
@@ -65,6 +76,39 @@ impl Moment {
             - latitude.cos() * declination.sin();
 
         Vec3::new(east, up, south)
+    }
+
+    /// Altura do Sol acima do horizonte, em graus. Negativa à noite.
+    pub fn altitude(&self) -> f32 {
+        self.sun_direction().y.asin().to_degrees()
+    }
+
+    /// Direção do Sol no horizonte, em graus: 0 é norte, 90 é leste.
+    pub fn azimuth(&self) -> f32 {
+        let sun = self.sun_direction();
+        sun.x.atan2(-sun.z).to_degrees().rem_euclid(360.0)
+    }
+
+    /// Quando o Sol nasce e se põe neste dia. Conta o centro do Sol, sem o efeito da atmosfera.
+    pub fn daylight(&self) -> Daylight {
+        // A declinação quase não muda num dia: a do meio-dia vale para ele todo.
+        let declination = self.at_hour(12.0).declination();
+        let latitude = self.latitude.to_radians();
+
+        // O ângulo horário em que o Sol cruza o horizonte, pelo seu cosseno.
+        let cos_hour_angle = -latitude.tan() * declination.tan();
+        if cos_hour_angle < -1.0 {
+            Daylight::Always
+        } else if cos_hour_angle > 1.0 {
+            Daylight::Never
+        } else {
+            // De volta de graus para horas: 15 graus por hora.
+            let half_day = cos_hour_angle.acos().to_degrees() / 15.0;
+            Daylight::Normal {
+                sunrise: 12.0 - half_day,
+                sunset: 12.0 + half_day,
+            }
+        }
     }
 
     /// Latitude onde o Sol passa a pino neste dia, em radianos. É o que cria as estações.
@@ -134,10 +178,8 @@ mod tests {
                 latitude,
                 tilt: EARTH_TILT,
             };
-            let sun = moment.sun_direction();
-            // O azimute parte do norte e cresce para o leste.
-            assert_close(sun.x.atan2(-sun.z).to_degrees().rem_euclid(360.0), azimuth);
-            assert_close(sun.y.asin().to_degrees(), altitude);
+            assert_close(moment.azimuth(), azimuth);
+            assert_close(moment.altitude(), altitude);
         }
     }
 
@@ -165,6 +207,31 @@ mod tests {
         assert_eq!(at(60.0, 12.0).date(), "1 mar");
         assert_eq!(at(345.0, 12.0).date(), "11 dez");
         assert_eq!(at(365.0, 12.0).date(), "31 dez");
+    }
+
+    #[test]
+    fn sun_is_on_the_horizon_at_sunrise_and_sunset() {
+        for (day, latitude) in [(79.0, 0.0), (172.0, 51.5), (345.0, -23.44), (355.0, 60.0)] {
+            let moment = Moment {
+                latitude,
+                ..at(day, 12.0)
+            };
+            let Daylight::Normal { sunrise, sunset } = moment.daylight() else {
+                panic!("o Sol deveria nascer e se pôr no dia {day}, latitude {latitude}");
+            };
+            assert_close(moment.at_hour(sunrise).altitude(), 0.0);
+            assert_close(moment.at_hour(sunset).altitude(), 0.0);
+        }
+    }
+
+    #[test]
+    fn polar_summer_and_winter() {
+        let arctic = |day| Moment {
+            latitude: 72.0,
+            ..at(day, 12.0)
+        };
+        assert_eq!(arctic(172.0).daylight(), Daylight::Always);
+        assert_eq!(arctic(355.0).daylight(), Daylight::Never);
     }
 
     #[test]
