@@ -91,13 +91,8 @@ mod web {
             .unwrap_or_else(|| panic!("a página não tem o elemento #{id} esperado"))
     }
 
-    /// Os atalhos do eixo: o id do botão e a inclinação que ele escolhe.
-    const TILT_PRESETS: [(&str, f32); 4] = [
-        ("tilt-earth", 23.44),
-        ("tilt-none", 0.0),
-        ("tilt-mars", 25.19),
-        ("tilt-flat", 90.0),
-    ];
+    /// A inclinação do eixo da Terra, para o botão que volta a ela.
+    const EARTH_TILT: f32 = 23.44;
 
     /// Faz os controles da página mandarem mensagens ao loop de eventos.
     pub fn connect_controls(proxy: &EventLoopProxy<Message>) {
@@ -116,10 +111,9 @@ mod web {
                 element::<HtmlInputElement>("tilt").value_as_number() as f32,
             )
         });
-        // Cada atalho do eixo guarda o seu valor dentro da closure, com o move.
-        for (id, tilt) in TILT_PRESETS {
-            listen(id, "click", proxy, move || Message::Set(Field::Tilt, tilt));
-        }
+        listen("tilt-earth", "click", proxy, || {
+            Message::Set(Field::Tilt, EARTH_TILT)
+        });
         listen("play", "click", proxy, || Message::ToggleTime);
         listen("sun-path", "change", proxy, || Message::ToggleSunPath);
     }
@@ -191,11 +185,9 @@ mod web {
 
         element::<HtmlInputElement>("tilt").set_value_as_number(moment.tilt.into());
         element::<Element>("planet").set_inner_html(&instruments::planet(moment));
-        // O atalho do eixo atual fica marcado: assim se sabe, por exemplo, se é o da Terra.
-        for (id, tilt) in TILT_PRESETS {
-            let pressed = (moment.tilt - tilt).abs() < 0.01;
-            let _ = element::<Element>(id).set_attribute("aria-pressed", &pressed.to_string());
-        }
+        // O botão da Terra fica marcado quando o eixo é o dela: assim se sabe se é a Terra.
+        let earth = (moment.tilt - EARTH_TILT).abs() < 0.01;
+        let _ = element::<Element>("tilt-earth").set_attribute("aria-pressed", &earth.to_string());
         for (id, text) in text::describe(moment) {
             element::<Element>(id).set_text_content(Some(&text));
         }
