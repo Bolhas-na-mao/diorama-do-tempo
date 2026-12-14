@@ -33,6 +33,9 @@ const MOMENT: Moment = Moment {
 /// Cada pixel do depth buffer é um número de 32 bits.
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
+/// Quantas amostras cada pixel recebe. 4 é o que toda GPU, e também o WebGL, garante.
+const SAMPLES: u32 = 4;
+
 /// Tudo o que é preciso para desenhar numa janela.
 pub struct Gpu {
     window: Arc<Window>,
@@ -43,6 +46,7 @@ pub struct Gpu {
     pipeline: wgpu::RenderPipeline,
     camera: Camera,
     meshes: Vec<Mesh>,
+    color_view: wgpu::TextureView,
     depth_view: wgpu::TextureView,
     shadow_map: ShadowMap,
     sun_path: Mesh,
@@ -111,7 +115,8 @@ impl Gpu {
         let path = sun_path::build(&MOMENT);
         let sun_path = Mesh::new(&device, &path.vertices, &path.indices);
 
-        let depth_view = create_depth_view(&device, &config);
+        let color_view = create_target(&device, &config, format, "cor");
+        let depth_view = create_target(&device, &config, DEPTH_FORMAT, "profundidade");
 
         // A câmera se move, então o buffer aceita novas cópias.
         let scene_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -161,6 +166,7 @@ impl Gpu {
             pipeline,
             camera,
             meshes,
+            color_view,
             depth_view,
             shadow_map,
             sun_path,
@@ -184,7 +190,9 @@ impl Gpu {
         self.config.width = size.width;
         self.config.height = size.height;
         self.surface.configure(&self.device, &self.config);
-        self.depth_view = create_depth_view(&self.device, &self.config);
+        let format = self.config.format.add_srgb_suffix();
+        self.color_view = create_target(&self.device, &self.config, format, "cor");
+        self.depth_view = create_target(&self.device, &self.config, DEPTH_FORMAT, "profundidade");
         self.update_scene();
         self.window.request_redraw();
     }
@@ -246,16 +254,17 @@ impl Gpu {
         // Primeiro a cena vista do Sol, para saber o que está na sombra.
         self.shadow_map.draw(&mut encoder, &self.meshes);
 
-        // Limpa a tela e desenha as formas.
+        // Desenha com várias amostras por pixel; no fim, a média de cada pixel vai para a janela.
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("fundo"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &view,
+                view: &self.color_view,
                 depth_slice: None,
-                resolve_target: None,
+                resolve_target: Some(&view),
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(BACKGROUND),
-                    store: wgpu::StoreOp::Store,
+                    // As amostras não são mais necessárias depois da média.
+                    store: wgpu::StoreOp::Discard,
                 },
             })],
             // 1 é a maior distância possível: no início, nada está na frente de nada.
@@ -298,22 +307,25 @@ fn scene_uniform(camera: &Camera, config: &wgpu::SurfaceConfiguration) -> SceneU
     )
 }
 
-/// Cria o depth buffer: uma imagem do tamanho da janela que guarda distâncias.
-fn create_depth_view(
+/// Cria uma imagem do tamanho da janela, com várias amostras por pixel.
+/// Serve para as cores e para o depth buffer, que guarda distâncias.
+fn create_target(
     device: &wgpu::Device,
     config: &wgpu::SurfaceConfiguration,
+    format: wgpu::TextureFormat,
+    label: &str,
 ) -> wgpu::TextureView {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("profundidade"),
+        label: Some(label),
         size: wgpu::Extent3d {
             width: config.width,
             height: config.height,
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
-        sample_count: 1,
+        sample_count: SAMPLES,
         dimension: wgpu::TextureDimension::D2,
-        format: DEPTH_FORMAT,
+        format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         view_formats: &[],
         texture_binding_view_dimension: None,
@@ -350,7 +362,11 @@ fn create_pipeline(
             stencil: Default::default(),
             bias: Default::default(),
         }),
-        multisample: wgpu::MultisampleState::default(),
+        // Precisa bater com as imagens em que o pipeline desenha.
+        multisample: wgpu::MultisampleState {
+            count: SAMPLES,
+            ..Default::default()
+        },
         fragment: Some(wgpu::FragmentState {
             module: shader,
             entry_point: Some(fragment),
