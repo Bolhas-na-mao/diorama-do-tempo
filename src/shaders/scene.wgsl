@@ -1,6 +1,3 @@
-// A luz que chega de todos os lados, para a sombra não ficar preta.
-const AMBIENT = 0.3;
-
 // Os valores que valem para a cena inteira.
 struct Scene {
     // Leva um ponto do mundo para a tela.
@@ -11,6 +8,10 @@ struct Scene {
     inverse_view_projection: mat4x4<f32>,
     // Direção que aponta da cena para o Sol.
     to_sun: vec4<f32>,
+    // A cor da luz direta do Sol, depois de atravessar o ar.
+    sunlight: vec4<f32>,
+    // A luz que vem do céu inteiro e ilumina as sombras.
+    ambient: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> scene: Scene;
@@ -66,15 +67,12 @@ fn sun_visibility(world_position: vec3<f32>) -> f32 {
 @fragment
 fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     // 1 se a face aponta para o Sol, 0 se está de lado ou de costas.
-    var sunlight = max(dot(normalize(input.normal), scene.to_sun.xyz), 0.0);
-    sunlight *= sun_visibility(input.world_position);
+    let facing = max(dot(normalize(input.normal), scene.to_sun.xyz), 0.0);
+    let direct = facing * sun_visibility(input.world_position);
 
-    // Com o Sol abaixo do horizonte, é noite.
-    if (scene.to_sun.y < 0.0) {
-        sunlight = 0.0;
-    }
-
-    let color = input.color * (sunlight + AMBIENT);
+    // O Sol pinta com a cor dele; o céu, com a dele. À noite, a cor do Sol é zero.
+    let light = scene.sunlight.rgb * direct + scene.ambient.rgb;
+    let color = input.color * light;
     return vec4<f32>(color, 1.0);
 }
 

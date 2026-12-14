@@ -5,7 +5,7 @@ use wgpu::{CurrentSurfaceTexture, util::DeviceExt};
 use winit::{dpi::PhysicalSize, window::Window};
 
 use crate::{
-    Field,
+    Field, atmosphere,
     camera::Camera,
     mesh::Mesh,
     platform,
@@ -383,6 +383,8 @@ fn scene_uniform(
         camera.view_projection(config.width, config.height),
         shadow::sun_view_projection(to_sun),
         to_sun,
+        atmosphere::sunlight(to_sun),
+        atmosphere::ambient(to_sun),
     )
 }
 

@@ -1,3 +1,4 @@
+mod atmosphere;
 mod camera;
 mod color;
 mod cube;
