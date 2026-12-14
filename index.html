@@ -115,7 +115,9 @@
         order: -1;
         grid-column: 1 / -1;
       }
-      .now {
+      /* O mapa vem logo depois do ano, também na largura toda. */
+      .place {
+        order: -1;
         grid-column: 1 / -1;
       }
       .tool {
@@ -165,6 +167,11 @@
       #year-chart {
         height: 104px;
         cursor: ew-resize;
+      }
+      /* A altura do mapa sai da largura, pelo viewBox que o Rust escreve. */
+      #world-map {
+        height: auto;
+        cursor: ns-resize;
       }
       input[type="range"] {
         accent-color: var(--pink);
@@ -262,12 +269,12 @@
         <button id="play">Animar</button>
       </section>
 
-      <section class="tool">
+      <section class="tool place">
         <div class="row">
           <h2>Latitude</h2>
           <output class="val" id="latitude-text"></output>
         </div>
-        <svg id="globe" class="dial" viewBox="0 0 148 148" aria-label="Latitude"></svg>
+        <svg id="world-map" aria-label="Mapa-múndi. Arraste na vertical para mudar a latitude."></svg>
       </section>
 
       <section class="tool now">

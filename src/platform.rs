@@ -99,7 +99,9 @@ mod web {
         drag("year-chart", proxy, |x, _, width| {
             Message::Set(Field::Day, instruments::day_from(x, width))
         });
-        drag_globe(proxy);
+        drag("world-map", proxy, |_, y, _| {
+            Message::Set(Field::Latitude, instruments::latitude_from(y))
+        });
         listen("tilt", "input", proxy, || {
             Message::Set(
                 Field::Tilt,
@@ -138,42 +140,6 @@ mod web {
         closure.forget();
     }
 
-    /// O globo: na vertical, o toque escolhe a latitude; de lado, gira o planeta embaixo do quintal.
-    fn drag_globe(proxy: &EventLoopProxy<Message>) {
-        let globe = element::<Element>("globe");
-        let target = globe.clone();
-        let proxy = proxy.clone();
-        // Onde o dedo estava no último evento, para saber quanto ele andou de lado.
-        // A closure guarda esse valor entre uma chamada e outra, e muda ele: por isso é FnMut.
-        let mut last_x: Option<f32> = None;
-        let closure = Closure::<dyn FnMut(PointerEvent)>::new(move |event: PointerEvent| {
-            if event.buttons() & 1 == 0 {
-                last_x = None;
-                return;
-            }
-            if event.type_() == "pointerdown" {
-                let _ = target.set_pointer_capture(event.pointer_id());
-                last_x = None;
-            }
-            let rect = target.get_bounding_client_rect();
-            let x = ((f64::from(event.client_x()) - rect.left()) / rect.width()) as f32;
-            let y = ((f64::from(event.client_y()) - rect.top()) / rect.height()) as f32;
-
-            let latitude = instruments::latitude_from(y);
-            let _ = proxy.send_event(Message::Set(Field::Latitude, latitude));
-            if let Some(last) = last_x {
-                let _ = proxy.send_event(Message::Spin(instruments::spin_from(x - last)));
-            }
-            last_x = Some(x);
-        });
-        for name in ["pointerdown", "pointermove"] {
-            globe
-                .add_event_listener_with_callback(name, closure.as_ref().unchecked_ref())
-                .expect("não foi possível ouvir o globo");
-        }
-        closure.forget();
-    }
-
     /// Faz um elemento mandar uma mensagem sempre que o evento acontecer.
     fn listen(id: &str, event: &str, proxy: &EventLoopProxy<Message>, message: fn() -> Message) {
         let proxy = proxy.clone();
@@ -190,7 +156,6 @@ mod web {
     /// Mostra o estado atual nos seletores, nos textos e nos botões.
     pub fn show_state(_window: &Window, moment: &Moment, playing: bool, sun_path: bool) {
         element::<Element>("hour-dial").set_inner_html(&instruments::clock(moment));
-        element::<Element>("globe").set_inner_html(&instruments::globe(moment));
 
         // O ano é desenhado na largura que ele tem na tela, para o texto não esticar.
         let year = element::<Element>("year-chart");
@@ -198,6 +163,13 @@ mod web {
         let view_box = format!("0 0 {width} {}", instruments::YEAR_HEIGHT);
         let _ = year.set_attribute("viewBox", &view_box);
         year.set_inner_html(&instruments::year(moment, width));
+
+        // O mapa também, e a altura dele sai da largura: o dobro de largo pelo alto.
+        let map = element::<Element>("world-map");
+        let width = map.client_width() as f32;
+        let view_box = format!("0 0 {width} {}", instruments::map_height(width));
+        let _ = map.set_attribute("viewBox", &view_box);
+        map.set_inner_html(&instruments::map(moment, width));
 
         element::<HtmlInputElement>("tilt").set_value_as_number(moment.tilt.into());
         for (id, text) in text::describe(moment) {

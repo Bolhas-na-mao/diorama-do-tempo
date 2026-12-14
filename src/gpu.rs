@@ -324,15 +324,8 @@ impl Gpu {
             Field::Hour => moment.hour = value,
             Field::Latitude => moment.latitude = value,
             Field::Tilt => moment.tilt = value,
-            // A longitude dá a volta: passar de 180 a leste é chegar a -180, a oeste.
-            Field::Longitude => moment.longitude = (value + 180.0).rem_euclid(360.0) - 180.0,
         }
         self.set_moment(moment);
-    }
-
-    /// Gira o planeta embaixo do quintal: soma graus à longitude.
-    pub fn spin(&mut self, degrees: f32) {
-        self.set(Field::Longitude, self.moment.longitude + degrees);
     }
 
     /// Muda o momento da cena e redesenha.

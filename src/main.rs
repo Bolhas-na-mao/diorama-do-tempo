@@ -45,8 +45,6 @@ pub enum Message {
     Ready(Box<Gpu>),
     /// Um instrumento mudou um campo do momento.
     Set(Field, f32),
-    /// O globo foi arrastado de lado: gira o planeta, em graus.
-    Spin(f32),
     /// O botão de animar foi apertado.
     ToggleTime,
     /// A opção do caminho do Sol mudou.
@@ -59,7 +57,6 @@ pub enum Field {
     Day,
     Hour,
     Latitude,
-    Longitude,
     Tilt,
 }
 
@@ -104,11 +101,6 @@ impl ApplicationHandler<Message> for App {
             Message::Set(field, value) => {
                 if let Some(gpu) = &mut self.gpu {
                     gpu.set(field, value);
-                }
-            }
-            Message::Spin(degrees) => {
-                if let Some(gpu) = &mut self.gpu {
-                    gpu.spin(degrees);
                 }
             }
             Message::ToggleTime => {
