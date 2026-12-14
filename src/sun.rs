@@ -1,7 +1,7 @@
 use glam::Vec3;
 
 /// Um lugar e um instante: tudo o que define onde o Sol está. Ângulos em graus.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Moment {
     /// Dia do ano: 1 é 1º de janeiro.
     pub day: f32,
@@ -23,6 +23,32 @@ impl Moment {
     pub fn clock(&self) -> String {
         let minutes = (self.hour * 60.0) as u32;
         format!("{:02}:{:02}", minutes / 60, minutes % 60)
+    }
+
+    /// O dia como numa folhinha: 345 vira "11 dez". O ano tem 365 dias.
+    pub fn date(&self) -> String {
+        const MONTHS: [(&str, u32); 12] = [
+            ("jan", 31),
+            ("fev", 28),
+            ("mar", 31),
+            ("abr", 30),
+            ("mai", 31),
+            ("jun", 30),
+            ("jul", 31),
+            ("ago", 31),
+            ("set", 30),
+            ("out", 31),
+            ("nov", 30),
+            ("dez", 31),
+        ];
+        let mut day = self.day as u32;
+        for (month, length) in MONTHS {
+            if day <= length {
+                return format!("{day} {month}");
+            }
+            day -= length;
+        }
+        unreachable!("o ano só tem 365 dias")
     }
 
     /// Direção que aponta para o Sol, com comprimento 1. Eixos: x = leste, y = cima, z = sul.
@@ -115,17 +141,30 @@ mod tests {
         }
     }
 
-    #[test]
-    fn clock_shows_hours_and_minutes() {
-        let at = |hour| Moment {
-            day: 1.0,
+    /// Um momento qualquer, no dia e na hora dados.
+    fn at(day: f32, hour: f32) -> Moment {
+        Moment {
+            day,
             hour,
             latitude: 0.0,
             tilt: EARTH_TILT,
-        };
-        assert_eq!(at(9.0).clock(), "09:00");
-        assert_eq!(at(14.5).clock(), "14:30");
-        assert_eq!(at(23.99).clock(), "23:59");
+        }
+    }
+
+    #[test]
+    fn clock_shows_hours_and_minutes() {
+        assert_eq!(at(1.0, 9.0).clock(), "09:00");
+        assert_eq!(at(1.0, 14.5).clock(), "14:30");
+        assert_eq!(at(1.0, 23.99).clock(), "23:59");
+    }
+
+    #[test]
+    fn date_shows_day_and_month() {
+        assert_eq!(at(1.0, 12.0).date(), "1 jan");
+        assert_eq!(at(59.0, 12.0).date(), "28 fev");
+        assert_eq!(at(60.0, 12.0).date(), "1 mar");
+        assert_eq!(at(345.0, 12.0).date(), "11 dez");
+        assert_eq!(at(365.0, 12.0).date(), "31 dez");
     }
 
     #[test]

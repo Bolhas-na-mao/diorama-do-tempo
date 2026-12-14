@@ -45,7 +45,8 @@ mod desktop {
 
     /// Sem página, a hora aparece no título da janela.
     pub fn show_moment(window: &Window, moment: &Moment) {
-        window.set_title(&format!("Diorama do Tempo · {}", moment.clock()));
+        let title = format!("Diorama do Tempo · {} · {}", moment.date(), moment.clock());
+        window.set_title(&title);
     }
 }
 
@@ -90,25 +91,60 @@ mod web {
             .unwrap_or_else(|| panic!("a página não tem o elemento #{id} esperado"))
     }
 
-    /// Faz os controles da página mandarem mensagens ao loop de eventos.
+    /// Os ids dos seletores na página, um para cada campo do momento.
+    const SLIDERS: [&str; 4] = ["day", "hour", "latitude", "tilt"];
+
+    /// Faz os seletores da página mandarem mensagens ao loop de eventos.
     pub fn connect_controls(proxy: &EventLoopProxy<Message>) {
-        let slider: HtmlInputElement = element("hour");
         let proxy = proxy.clone();
-        let input = slider.clone();
+        // Qualquer seletor que mude manda o momento inteiro, lido da página.
         let on_input = Closure::<dyn FnMut()>::new(move || {
-            let hour = input.value_as_number() as f32;
-            let _ = proxy.send_event(Message::SetHour(hour));
+            let _ = proxy.send_event(Message::SetMoment(read_moment()));
         });
-        slider
-            .add_event_listener_with_callback("input", on_input.as_ref().unchecked_ref())
-            .expect("não foi possível ouvir o seletor de hora");
+        for id in SLIDERS {
+            element::<HtmlInputElement>(id)
+                .add_event_listener_with_callback("input", on_input.as_ref().unchecked_ref())
+                .expect("não foi possível ouvir um seletor");
+        }
         // O navegador vai chamar a função para sempre: ela não pode ser apagada no fim daqui.
         on_input.forget();
     }
 
-    /// Mostra o momento atual nos controles.
+    /// Monta o momento com os valores dos seletores.
+    fn read_moment() -> Moment {
+        let value = |id| element::<HtmlInputElement>(id).value_as_number() as f32;
+        Moment {
+            day: value("day"),
+            hour: value("hour"),
+            latitude: value("latitude"),
+            tilt: value("tilt"),
+        }
+    }
+
+    /// Mostra o momento atual nos seletores e nos textos ao lado deles.
     pub fn show_moment(_window: &Window, moment: &Moment) {
-        element::<HtmlInputElement>("hour").set_value_as_number(moment.hour.into());
-        element::<Element>("clock").set_text_content(Some(&moment.clock()));
+        let values = [moment.day, moment.hour, moment.latitude, moment.tilt];
+        for (id, value) in SLIDERS.iter().zip(values) {
+            element::<HtmlInputElement>(id).set_value_as_number(value.into());
+        }
+
+        let hemisphere = if moment.latitude < 0.0 { "S" } else { "N" };
+        let texts = [
+            ("date", moment.date()),
+            ("clock", moment.clock()),
+            (
+                "latitude-text",
+                format!("{} {hemisphere}", degrees(moment.latitude.abs())),
+            ),
+            ("tilt-text", degrees(moment.tilt)),
+        ];
+        for (id, text) in texts {
+            element::<Element>(id).set_text_content(Some(&text));
+        }
+    }
+
+    /// Um ângulo com uma casa decimal e vírgula: 23.44 vira "23,4°".
+    fn degrees(value: f32) -> String {
+        format!("{value:.1}°").replace('.', ",")
     }
 }

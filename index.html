@@ -24,9 +24,11 @@
         bottom: 24px;
         left: 50%;
         transform: translateX(-50%);
-        display: flex;
+        /* Três colunas: nome, seletor e valor. */
+        display: grid;
+        grid-template-columns: auto 1fr 7ch;
         align-items: center;
-        gap: 12px;
+        gap: 8px 12px;
         padding: 10px 16px;
         border-radius: 12px;
         background: rgba(255, 255, 255, 0.8);
@@ -39,9 +41,21 @@
   </head>
   <body>
     <div class="controls">
+      <label for="day">Dia</label>
+      <input id="day" type="range" min="1" max="365" step="1" />
+      <output id="date"></output>
+
       <label for="hour">Hora</label>
       <input id="hour" type="range" min="0" max="24" step="any" />
       <output id="clock"></output>
+
+      <label for="latitude">Latitude</label>
+      <input id="latitude" type="range" min="-90" max="90" step="any" />
+      <output id="latitude-text"></output>
+
+      <label for="tilt">Inclinação</label>
+      <input id="tilt" type="range" min="0" max="90" step="any" />
+      <output id="tilt-text"></output>
     </div>
   </body>
 </html>

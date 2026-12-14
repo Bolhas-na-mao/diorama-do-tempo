@@ -249,14 +249,20 @@ impl Gpu {
             return;
         }
 
-        // Como set_hour pede um novo quadro, a animação continua no próximo.
-        self.set_hour(self.moment.hour + seconds * HOURS_PER_SECOND);
+        // Como set_moment pede um novo quadro, a animação continua no próximo.
+        let hour = self.moment.hour + seconds * HOURS_PER_SECOND;
+        self.set_moment(self.moment.at_hour(hour));
     }
 
-    /// Muda a hora da cena e redesenha.
-    pub fn set_hour(&mut self, hour: f32) {
+    /// Muda o momento da cena e redesenha.
+    pub fn set_moment(&mut self, moment: Moment) {
+        // O caminho não depende da hora: só é refeito se o resto mudou.
+        if moment.at_hour(0.0) != self.moment.at_hour(0.0) {
+            let path = sun_path::build(&moment);
+            self.sun_path = Mesh::new(&self.device, &path.vertices, &path.indices);
+        }
         // Depois das 24h, volta para 0h do mesmo dia.
-        self.moment.hour = hour % 24.0;
+        self.moment = moment.at_hour(moment.hour % 24.0);
         self.sun = sun_mesh(&self.device, &self.moment);
         self.update_scene();
         self.window.request_redraw();

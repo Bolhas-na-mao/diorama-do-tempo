@@ -25,14 +25,15 @@ use winit::{
 };
 
 use gpu::Gpu;
+use sun::Moment;
 
 /// O que chega ao loop de eventos vindo de fora dele.
 pub enum Message {
     /// A GPU ficou pronta. Ela vem numa Box para a mensagem não ocupar o tamanho dela inteira.
     Ready(Box<Gpu>),
-    /// O seletor de hora mudou. No desktop não há página, e ninguém manda esta mensagem.
+    /// Um seletor mudou. No desktop não há página, e ninguém manda esta mensagem.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-    SetHour(f32),
+    SetMoment(Moment),
 }
 
 struct App {
@@ -71,9 +72,9 @@ impl ApplicationHandler<Message> for App {
                 platform::connect_controls(&self.proxy);
                 self.gpu = Some(*gpu);
             }
-            Message::SetHour(hour) => {
+            Message::SetMoment(moment) => {
                 if let Some(gpu) = &mut self.gpu {
-                    gpu.set_hour(hour);
+                    gpu.set_moment(moment);
                 }
             }
         }
