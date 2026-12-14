@@ -78,6 +78,17 @@ impl ApplicationHandler<Gpu> for App {
                     },
                 ..
             } => gpu.toggle_sun_path(),
+            // A barra de espaço faz o tempo correr ou parar.
+            WindowEvent::KeyboardInput {
+                event:
+                    KeyEvent {
+                        physical_key: PhysicalKey::Code(KeyCode::Space),
+                        state: ElementState::Pressed,
+                        repeat: false,
+                        ..
+                    },
+                ..
+            } => gpu.toggle_time(),
             WindowEvent::MouseInput {
                 state,
                 button: MouseButton::Left,

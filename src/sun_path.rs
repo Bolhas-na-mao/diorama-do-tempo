@@ -15,7 +15,7 @@ const STEPS_PER_HOUR: u32 = 4;
 /// Dias do ano em que o Sol chega mais ao norte e mais ao sul.
 const SOLSTICES: [f32; 2] = [172.0, 355.0];
 
-/// Monta o caminho do Sol no dia, os dos solstícios e o próprio Sol.
+/// Monta o caminho do Sol no dia e os dos solstícios.
 pub fn build(moment: &Moment) -> Shape {
     let mut shape = Shape::default();
 
@@ -28,7 +28,12 @@ pub fn build(moment: &Moment) -> Shape {
     for hour in 0..24 {
         add_ball(&mut shape, &moment.at_hour(hour as f32), 0.18, yellow);
     }
+    shape
+}
 
+/// O Sol no momento escolhido. Fica separado do caminho porque muda a cada quadro.
+pub fn sun(moment: &Moment) -> Shape {
+    let mut shape = Shape::default();
     add_ball(&mut shape, moment, 0.6, rgb(0xfff0b8));
     shape
 }

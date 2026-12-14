@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use web_time::Instant;
 use wgpu::{CurrentSurfaceTexture, util::DeviceExt};
 use winit::{dpi::PhysicalSize, window::Window};
 
@@ -22,8 +23,8 @@ const BACKGROUND: wgpu::Color = wgpu::Color {
     a: 1.0,
 };
 
-/// O momento mostrado na cena: 9h de 11 de dezembro, no trópico de Capricórnio.
-const MOMENT: Moment = Moment {
+/// O momento em que a cena começa: 9h de 11 de dezembro, no trópico de Capricórnio.
+const START: Moment = Moment {
     day: 345.0,
     hour: 9.0,
     latitude: -23.44,
@@ -35,6 +36,9 @@ pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 /// Quantas amostras cada pixel recebe. 4 é o que toda GPU, e também o WebGL, garante.
 const SAMPLES: u32 = 4;
+
+/// Com o tempo correndo, cada segundo na tela é uma hora na cena.
+const HOURS_PER_SECOND: f32 = 1.0;
 
 /// Tudo o que é preciso para desenhar numa janela.
 pub struct Gpu {
@@ -49,7 +53,13 @@ pub struct Gpu {
     color_view: wgpu::TextureView,
     depth_view: wgpu::TextureView,
     shadow_map: ShadowMap,
+    moment: Moment,
+    /// Se o tempo está correndo.
+    playing: bool,
+    /// Quando o último quadro foi desenhado.
+    last_frame: Instant,
     sun_path: Mesh,
+    sun: Mesh,
     show_sun_path: bool,
     glow_pipeline: wgpu::RenderPipeline,
     glow_bind_group: wgpu::BindGroup,
@@ -107,13 +117,15 @@ impl Gpu {
         let glow_pipeline = create_pipeline(&device, &shader, format, "fs_glow");
 
         let camera = Camera::default();
+        let moment = START;
 
         // Monta o quintal e o copia para a memória da GPU.
         let yard = yard::build();
         let meshes = vec![Mesh::new(&device, &yard.vertices, &yard.indices)];
 
-        let path = sun_path::build(&MOMENT);
+        let path = sun_path::build(&moment);
         let sun_path = Mesh::new(&device, &path.vertices, &path.indices);
+        let sun = sun_mesh(&device, &moment);
 
         let color_view = create_target(&device, &config, format, "cor");
         let depth_view = create_target(&device, &config, DEPTH_FORMAT, "profundidade");
@@ -121,7 +133,7 @@ impl Gpu {
         // A câmera se move, então o buffer aceita novas cópias.
         let scene_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("valores da cena"),
-            contents: bytemuck::bytes_of(&scene_uniform(&camera, &config)),
+            contents: bytemuck::bytes_of(&scene_uniform(&camera, &config, &moment)),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
 
@@ -169,7 +181,11 @@ impl Gpu {
             color_view,
             depth_view,
             shadow_map,
+            moment,
+            playing: false,
+            last_frame: Instant::now(),
             sun_path,
+            sun,
             show_sun_path: true,
             glow_pipeline,
             glow_bind_group,
@@ -215,14 +231,41 @@ impl Gpu {
         self.window.request_redraw();
     }
 
+    /// Faz o tempo correr ou parar.
+    pub fn toggle_time(&mut self) {
+        self.playing = !self.playing;
+        // Sem isso, o primeiro passo contaria todo o tempo em que a cena ficou parada.
+        self.last_frame = Instant::now();
+        self.window.request_redraw();
+    }
+
+    /// Avança a hora conforme o tempo que passou desde o último quadro.
+    fn advance_time(&mut self) {
+        let now = Instant::now();
+        let seconds = now.duration_since(self.last_frame).as_secs_f32();
+        self.last_frame = now;
+        if !self.playing {
+            return;
+        }
+
+        // Depois das 24h, volta para 0h do mesmo dia.
+        self.moment.hour = (self.moment.hour + seconds * HOURS_PER_SECOND) % 24.0;
+        self.sun = sun_mesh(&self.device, &self.moment);
+        self.update_scene();
+        // Pede o próximo quadro: é isso que mantém a animação andando.
+        self.window.request_redraw();
+    }
+
     /// Envia à GPU os valores atuais da cena.
     fn update_scene(&self) {
-        let scene = scene_uniform(&self.camera, &self.config);
+        let scene = scene_uniform(&self.camera, &self.config, &self.moment);
         self.queue
             .write_buffer(&self.scene_buffer, 0, bytemuck::bytes_of(&scene));
     }
 
     pub fn render(&mut self) {
+        self.advance_time();
+
         // Pega a próxima imagem em que podemos desenhar.
         let frame = match self.surface.get_current_texture() {
             CurrentSurfaceTexture::Success(frame) | CurrentSurfaceTexture::Suboptimal(frame) => {
@@ -287,6 +330,7 @@ impl Gpu {
             pass.set_pipeline(&self.glow_pipeline);
             pass.set_bind_group(0, &self.glow_bind_group, &[]);
             self.sun_path.draw(&mut pass);
+            self.sun.draw(&mut pass);
         }
         drop(pass);
 
@@ -298,13 +342,23 @@ impl Gpu {
 }
 
 /// Calcula os valores da cena: a visão da câmera e a posição do Sol.
-fn scene_uniform(camera: &Camera, config: &wgpu::SurfaceConfiguration) -> SceneUniform {
-    let to_sun = MOMENT.sun_direction();
+fn scene_uniform(
+    camera: &Camera,
+    config: &wgpu::SurfaceConfiguration,
+    moment: &Moment,
+) -> SceneUniform {
+    let to_sun = moment.sun_direction();
     SceneUniform::new(
         camera.view_projection(config.width, config.height),
         shadow::sun_view_projection(to_sun),
         to_sun,
     )
+}
+
+/// Copia para a GPU a bola do Sol no momento dado.
+fn sun_mesh(device: &wgpu::Device, moment: &Moment) -> Mesh {
+    let sun = sun_path::sun(moment);
+    Mesh::new(device, &sun.vertices, &sun.indices)
 }
 
 /// Cria uma imagem do tamanho da janela, com várias amostras por pixel.

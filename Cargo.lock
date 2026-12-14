@@ -411,6 +411,7 @@ dependencies = [
  "glam",
  "pollster",
  "wasm-bindgen-futures",
+ "web-time",
  "wgpu",
  "winit",
 ]

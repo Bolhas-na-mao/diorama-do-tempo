@@ -31,6 +31,10 @@ impl Mesh {
     }
 
     pub fn draw(&self, pass: &mut wgpu::RenderPass) {
+        // Uma forma vazia, como o Sol abaixo do horizonte: não há o que desenhar.
+        if self.index_count == 0 {
+            return;
+        }
         pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
         pass.draw_indexed(0..self.index_count, 0, 0..1);
