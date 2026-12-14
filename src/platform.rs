@@ -173,5 +173,11 @@ mod web {
         let play = if playing { "Pausar" } else { "Animar" };
         element::<Element>("play").set_text_content(Some(play));
         element::<HtmlInputElement>("sun-path").set_checked(sun_path);
+
+        // Com o Sol abaixo do horizonte, o texto sobre o céu precisa clarear.
+        let night = moment.altitude() < 0.0;
+        let _ = element::<Element>("stage")
+            .class_list()
+            .toggle_with_force("night", night);
     }
 }

@@ -7,6 +7,8 @@ struct Scene {
     view_projection: mat4x4<f32>,
     // Leva um ponto do mundo para o mapa de sombra.
     sun_view_projection: mat4x4<f32>,
+    // Leva um ponto da tela de volta para o mundo.
+    inverse_view_projection: mat4x4<f32>,
     // Direção que aponta da cena para o Sol.
     to_sun: vec4<f32>,
 }
@@ -80,4 +82,47 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn fs_glow(input: VertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(input.color, 1.0);
+}
+
+// O céu: um triângulo grande o bastante para cobrir a tela inteira.
+struct SkyOutput {
+    @builtin(position) position: vec4<f32>,
+    // A posição na tela, de -1 a 1, para cada pixel saber para onde olha.
+    @location(0) screen: vec2<f32>,
+}
+
+// Não há vertex buffer: os três vértices saem do próprio número de cada um.
+@vertex
+fn vs_sky(@builtin(vertex_index) index: u32) -> SkyOutput {
+    // Os vértices 0, 1 e 2 viram (-1, -1), (3, -1) e (-1, 3).
+    let screen = vec2<f32>(f32(index % 2u), f32(index / 2u)) * 4.0 - 1.0;
+    var output: SkyOutput;
+    output.position = vec4<f32>(screen, 1.0, 1.0);
+    output.screen = screen;
+    return output;
+}
+
+// Para onde se olha a partir de um ponto da tela, no mundo, com comprimento 1.
+fn view_direction(screen: vec2<f32>) -> vec3<f32> {
+    // O mesmo ponto da tela, no plano mais perto e no mais longe da câmera.
+    let near = scene.inverse_view_projection * vec4<f32>(screen, 0.0, 1.0);
+    let far = scene.inverse_view_projection * vec4<f32>(screen, 1.0, 1.0);
+    return normalize(far.xyz / far.w - near.xyz / near.w);
+}
+
+// Cores provisórias, em valores lineares, até a física do céu chegar.
+const HORIZON = vec3<f32>(0.70, 0.88, 1.0);
+const ZENITH = vec3<f32>(0.18, 0.45, 0.95);
+const NIGHT = vec3<f32>(0.01, 0.012, 0.04);
+
+@fragment
+fn fs_sky(input: SkyOutput) -> @location(0) vec4<f32> {
+    let direction = view_direction(input.screen);
+
+    // Mais azul quanto mais alto se olha. Abaixo do horizonte, continua a cor dele.
+    let day = mix(HORIZON, ZENITH, sqrt(max(direction.y, 0.0)));
+
+    // O céu escurece do pôr do Sol até o Sol estar uns 6 graus abaixo do horizonte.
+    let light = smoothstep(-0.1, 0.05, scene.to_sun.y);
+    return vec4<f32>(mix(NIGHT, day, light), 1.0);
 }

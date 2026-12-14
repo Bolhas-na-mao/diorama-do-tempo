@@ -65,6 +65,8 @@ pub struct Gpu {
     show_sun_path: bool,
     glow_pipeline: wgpu::RenderPipeline,
     glow_bind_group: wgpu::BindGroup,
+    sky_pipeline: wgpu::RenderPipeline,
+    sky_bind_group: wgpu::BindGroup,
     scene_buffer: wgpu::Buffer,
     scene_bind_group: wgpu::BindGroup,
 }
@@ -117,6 +119,7 @@ impl Gpu {
         let format = config.format.add_srgb_suffix();
         let pipeline = create_pipeline(&device, &shader, format, "fs_main");
         let glow_pipeline = create_pipeline(&device, &shader, format, "fs_glow");
+        let sky_pipeline = create_sky_pipeline(&device, &shader, format);
 
         let camera = Camera::default();
         let moment = START;
@@ -161,15 +164,9 @@ impl Gpu {
             ],
         });
 
-        // O shader do caminho do Sol só usa os valores da cena.
-        let glow_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("caminho do Sol"),
-            layout: &glow_pipeline.get_bind_group_layout(0),
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: scene_buffer.as_entire_binding(),
-            }],
-        });
+        // O caminho do Sol e o céu só usam os valores da cena.
+        let glow_bind_group = scene_only_bind_group(&device, &glow_pipeline, &scene_buffer);
+        let sky_bind_group = scene_only_bind_group(&device, &sky_pipeline, &scene_buffer);
 
         Self {
             window,
@@ -191,6 +188,8 @@ impl Gpu {
             show_sun_path: true,
             glow_pipeline,
             glow_bind_group,
+            sky_pipeline,
+            sky_bind_group,
             scene_buffer,
             scene_bind_group,
         }
@@ -346,6 +345,11 @@ impl Gpu {
             }),
             ..Default::default()
         });
+        // Primeiro o céu, atrás de tudo: um triângulo, três vértices.
+        pass.set_pipeline(&self.sky_pipeline);
+        pass.set_bind_group(0, &self.sky_bind_group, &[]);
+        pass.draw(0..3, 0..1);
+
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.scene_bind_group, &[]);
         for mesh in &self.meshes {
@@ -412,6 +416,62 @@ fn create_target(
         texture_binding_view_dimension: None,
     });
     texture.create_view(&Default::default())
+}
+
+/// Liga só os valores da cena, para os shaders que não usam o mapa de sombra.
+fn scene_only_bind_group(
+    device: &wgpu::Device,
+    pipeline: &wgpu::RenderPipeline,
+    scene_buffer: &wgpu::Buffer,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("valores da cena"),
+        layout: &pipeline.get_bind_group_layout(0),
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: scene_buffer.as_entire_binding(),
+        }],
+    })
+}
+
+/// O pipeline do céu: sem vertex buffer, sem gravar profundidade, atrás de tudo.
+fn create_sky_pipeline(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("céu"),
+        layout: None,
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vs_sky"),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        primitive: Default::default(),
+        // O pass tem depth buffer, então o pipeline precisa declará-lo. Mas o céu
+        // não grava distância: o que vier depois sempre fica na frente dele.
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::Always),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState {
+            count: SAMPLES,
+            ..Default::default()
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some("fs_sky"),
+            compilation_options: Default::default(),
+            targets: &[Some(format.into())],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
 }
 
 /// Monta o "programa de desenho": quais shaders usar e como interpretar o resultado.

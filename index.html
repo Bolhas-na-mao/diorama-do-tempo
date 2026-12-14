@@ -51,6 +51,10 @@
         background: #c4efff;
         color: var(--ink);
       }
+      /* À noite o céu escurece, e o texto sobre ele clareia. */
+      .stage.night {
+        color: var(--text);
+      }
       #scene {
         position: absolute;
         inset: 0;
@@ -221,7 +225,7 @@
     </style>
   </head>
   <body>
-    <div class="stage">
+    <div class="stage" id="stage">
       <canvas id="scene" aria-label="Quintal em 3D. Arraste para girar."></canvas>
       <h1>Diorama do Tempo</h1>
       <label class="toggle" for="sun-path">

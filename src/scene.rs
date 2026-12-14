@@ -7,6 +7,8 @@ use glam::{Mat4, Vec3};
 pub struct SceneUniform {
     view_projection: [[f32; 4]; 4],
     sun_view_projection: [[f32; 4]; 4],
+    /// O caminho contrário da view_projection: da tela para o mundo.
+    inverse_view_projection: [[f32; 4]; 4],
     /// Os uniforms são lidos de 4 em 4 números: o último aqui é só preenchimento.
     to_sun: [f32; 4],
 }
@@ -16,6 +18,7 @@ impl SceneUniform {
         Self {
             view_projection: view_projection.to_cols_array_2d(),
             sun_view_projection: sun_view_projection.to_cols_array_2d(),
+            inverse_view_projection: view_projection.inverse().to_cols_array_2d(),
             to_sun: to_sun.extend(0.0).to_array(),
         }
     }
