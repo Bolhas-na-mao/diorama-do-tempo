@@ -15,8 +15,8 @@ Ao lado da cena fica a bancada, com os controles e as informações sobre o mome
 | Instrumento | O que mostra e controla |
 | --- | --- |
 | Dia do ano | As horas de Sol em cada dia do ano. Arrastando, escolhe-se o dia. |
-| Latitude | O mapa-múndi com o dia e a noite. Arrastando na vertical, escolhe-se a latitude. |
 | Hora solar | Um relógio de 24 horas, com o dia em amarelo e a noite em azul. |
+| Latitude | O mapa-múndi com o dia e a noite. Arrastando na vertical, escolhe-se a latitude. |
 | Dados | A altura e a direção do Sol, o nascer, o pôr, a duração do dia, a sombra e a declinação. |
 | Eixo do planeta | A inclinação do eixo, que pode ser alterada para simular um planeta diferente. |
 
